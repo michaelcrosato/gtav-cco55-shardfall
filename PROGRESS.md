@@ -420,6 +420,27 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
 | D15 Delivery | ✔ | 2026-10-25: the branch pushed (`claude/keen-cerf-g5vksy`) and draft PR #2's description current to the delivery (summary, how to play, the checklist); `dist/GrandTheftFreeway-BX.html` committed once (`8eec5d3`, 14,187,564 bytes) — its header comment holds the Source Information block (`git show 8eec5d3:dist/GrandTheftFreeway-BX.html \| head -c 4000 \| grep` finds "Source information", Initial Date, SOURCE, GAME ENGINE, Environment, Model and Effort Level) beside `<meta name="description">`; the HTML and `GrandTheftFreeway-BX-windows.zip` (27,522,262 bytes, the `.exe` with a read-me and the fonts' licences) sent with `SendUserFile`. The zip was run under Wine with lavapipe: boot in 9.1 s on Vulkan, the title, the attract loop after 10 s idle (`out/final/wine/`, screenshots at 60 s and 150 s looked at). The final chat report gives the Source Information block with the model and effort, and the engine analysis summary |
 | D16 Developer demo level | ✔ | `freeway/dev` (the Proving Grounds): a station per engine system the game relies on, each with a two-line sign naming the system and the `gtf` command that checks it — streets and streaming, signals and traffic, pedestrians and crosswalks, parking, the vehicle feel pad, the stunt jump, cover, combat and weapons, heat dispatch, missions (the DSL test missions), the UI gallery, audio and radio. All twelve captured again on the final build and looked at (`out/final/d16/`, `sheet1.png`, `sheet2.png`); `docs/gtf/ENGINE_ANALYSIS.md` §7 has the table of the engine systems used, extended and unused |
 
+## Update phase U0–U6 (`UPDATE_PLAN.md`)
+Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hub-check.mjs` and
+`scripts/ingest.mjs` unchanged since the plan's `37e2d82`); upstream Shardfall `main` still
+`d199a74`, so §4.1's trial merge and §4.2's decisions stand.
+
+| Row | State | Evidence |
+|---|---|---|
+| U0 baseline | ✔ | `out/u0/` from a release `gtf` built before the merge: `perf view=all split=true` all 37 views within budget (worst frame build 2.23 ms civic_garage, worst tick 1.80 ms sppd_central; `perf-summary.tsv`); `scripts/gtf-shots.sh` 60 captures (the gallery's ten pages, title and menu, live on foot, roam, three stars, gun store, phone, the pause menu's five tabs, m1's opening, the 37 reference views), looked at as contact sheets (`sheet_0-3.png`); bots on seeds 1–5: the 12 story and activity suites, the 3 street activities and the ignored activity suite pass, the three-star evasion test passes; soaks traffic, peds, roam and attract 600 s each `ok` |
+| A1 Engine | | |
+| A2 Checks | | |
+| A3 Upstream's behaviour | | |
+| A4 The game unchanged | | |
+| A5 Builds | | |
+| A6 Languages | | |
+| A7 Sessions | | |
+| A8 Moments | | |
+| A9 Settings and controller | | |
+| A10 Package | | |
+| A11 Docs | | |
+| A12 Delivery | | |
+
 ## Decisions
 - 2026-10-17 — Vehicles (E9): okami_kaze is AWD (the plan's example said RWD; RWD could not make
   3.8 s 0-100); holding the brake when nearly stopped reverses; an empty car with no input holds
