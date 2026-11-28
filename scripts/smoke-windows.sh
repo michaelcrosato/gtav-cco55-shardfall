@@ -10,6 +10,9 @@ rm -rf "$out"
 mkdir -p "$out"
 cp target/x86_64-pc-windows-gnu/dist/shardfall.exe "$out/"
 export WINEDEBUG=-all DISPLAY=:97
+# Ubuntu's Wine 9.0 aborts at startup ("free(): invalid pointer") whenever TMPDIR is set, to any
+# value: Debian's private wineserver directory code frees the variable's string. Unset, it uses /tmp.
+unset TMPDIR
 Xvfb :97 -screen 0 1600x900x24 >/dev/null 2>&1 &
 xvfb=$!
 trap 'kill $xvfb 2>/dev/null || true' EXIT
