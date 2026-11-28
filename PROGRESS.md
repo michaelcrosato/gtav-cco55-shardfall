@@ -5,6 +5,9 @@ Definition of Done evidence, log decisions and open issues. Keep "Now" current �
 resumed or compacted session reads first.
 
 ## Now
+- **Next phase (planned 2026-11-28, session 6): `UPDATE_PLAN.md`**. Milestones U0–U6 take the
+  engine to upstream `d199a74` and the game to 52in1's standards; acceptance rows A1–A12; the
+  `/goal` is its §11.
 - **Phase (2026-10-25, session 5): done — M0-M10 complete** and every Definition of Done row
   (D1-D16) checked with evidence from this run (the table below).
 - **Delivered:**
@@ -1182,4 +1185,11 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
       the attract loop at 431 s;
     - the Windows build (4 min 14 s): the game boots under Wine in 5.4 s and plays the attract
       loop; `scripts/smoke-windows.sh` boots `shardfall.exe` in 0.8 s.
+  - **The next phase planned** (`UPDATE_PLAN.md`), from reviews of upstream Shardfall at
+    `d199a74` (34 commits since the pin) and of 52in1 at `37e2d82` (its `lib/hub/`
+    specifications, checkers and a census of the wall).
+    - A trial merge, replaying upstream's changes on the vendoring commit and merging into this
+      branch, found 24 conflicting files.
+    - Today's page fails 52in1's catalogue checker with 10 errors: `<meta charset>` at byte
+      1,958, no `hub:` tags, the icon `data:,`.
 

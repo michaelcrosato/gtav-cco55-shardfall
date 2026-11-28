@@ -6,6 +6,11 @@ Read `CLAUDE.md` (it imports `docs/DOCTRINE.md`), then this page, then `PROGRESS
 decisions and the open issues; `docs/gtf/HANDOFF.md` is the map for growing the game.
 
 ## Where things stand
+- **Next: `UPDATE_PLAN.md`** (written in session 6, 2026-11-28). It brings the engine up to
+  upstream Shardfall `d199a74`: a trial merge found 24 conflicting files, each with a decision.
+  It also brings the game to 52in1's standards for the wall: the catalogue head, sessions in
+  parallel, ghost and moments, languages, the player's settings and the DualSense, and a checked
+  package. Its §11 is the `/goal` that runs it.
 - **Every milestone is done** (M0 bootstrap through M10 release) and every Definition of Done row
   D1-D16 in `PROGRESS.md` is checked with evidence from this run.
 - **The game:** Paloma Bay, three protagonists with abilities and the switch, traffic and crowds,
