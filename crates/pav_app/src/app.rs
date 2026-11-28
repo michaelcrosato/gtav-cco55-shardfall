@@ -301,7 +301,7 @@ impl App {
         };
         // The 10-foot UI kit's faces beside egui's own (games that present themselves use them).
         let mut fonts = egui::FontDefinitions::default();
-        pav_ui::add_fonts(&mut fonts);
+        pav_kit::add_fonts(&mut fonts);
         app.egui_ctx.set_fonts(fonts);
         if touch_screen {
             // Phones: touch controls from the start, none of the desktop's diagnostics.
@@ -1567,7 +1567,7 @@ impl App {
         let dev = crate::config::get().dev_keys;
         let play_frame = self.play_frame.clone();
         let play_ui = &mut self.play.ui;
-        let host_info = pav_ui::HostInfo {
+        let host_info = pav_kit::HostInfo {
             fps: self.play.fps,
             frame_ms: self.play.frame_ms,
             device: self.input.device_family(),
@@ -1575,7 +1575,7 @@ impl App {
             view_proj: Some(scene.camera.proj * scene.camera.view),
             touch_gear: self.touch_screen && crate::config::get().touch == crate::config::TouchMode::AttractOnly,
         };
-        let mut ui_response = pav_ui::UiResponse::default();
+        let mut ui_response = pav_kit::UiResponse::default();
         let out = self.egui_ctx.run_ui(raw, |ui| {
             let ctx = ui.ctx().clone();
             if let Some(c) = &info.crash {
@@ -1583,7 +1583,7 @@ impl App {
             }
             // A game that presents itself: its whole UI, under the developer's windows.
             if let Some(p) = &play_frame {
-                let host = pav_ui::HostInfo { keys: p.app.keys.as_deref(), ..host_info };
+                let host = pav_kit::HostInfo { keys: p.app.keys.as_deref(), ..host_info };
                 ui_response = play_ui.draw(&ctx, &p.ui, &host, p.map.as_deref());
             }
             panel_actions = panel.ui(ui, &mut root, &mut ctl, &stats);

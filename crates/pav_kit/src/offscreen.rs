@@ -117,7 +117,7 @@ fn run(
     }
     {
         let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("pav_ui"),
+            label: Some("pav_kit"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: target,
                 depth_slice: None,

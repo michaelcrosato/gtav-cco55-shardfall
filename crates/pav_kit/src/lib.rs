@@ -1,4 +1,4 @@
-//! # pav_ui: the engine's 10-foot, controller-first UI kit
+//! # pav_kit: the engine's 10-foot, controller-first UI kit
 //!
 //! Games describe their UI as plain data: [`pav_core::present::UiModel`], part of the
 //! `PlayFrame` a game returns from `Game::present` (HUD, full-screen pages, wheel, phone,
@@ -12,12 +12,12 @@
 //! ```ignore
 //! // Once, where the egui context is made (keeps the host's own Proportional/Monospace fonts):
 //! let mut fonts = egui::FontDefinitions::default();
-//! pav_ui::add_fonts(&mut fonts);
+//! pav_kit::add_fonts(&mut fonts);
 //! ctx.set_fonts(fonts);
-//! let mut ui = pav_ui::Ui::new();
+//! let mut ui = pav_kit::Ui::new();
 //!
 //! // Each frame, inside the egui pass, when the frame has a PlayFrame:
-//! let host = pav_ui::HostInfo { fps, frame_ms, device, keys: play.app.keys.as_deref(), view_proj: Some(vp), touch_gear };
+//! let host = pav_kit::HostInfo { fps, frame_ms, device, keys: play.app.keys.as_deref(), view_proj: Some(vp), touch_gear };
 //! let r = ui.draw(&ctx, &play.ui, &host, play.map.as_deref());
 //! // The kit never moves focus: the game does, from recorded commands.
 //! if r.hovered.is_some() && r.hovered != last_hovered { cmds.push(format!("ui.focus {}", r.hovered.unwrap())) }
@@ -152,7 +152,7 @@ impl Ui {
         Self {
             map: Default::default(),
             standard_keys: KeyMap::standard(),
-            layer: LayerId::new(Order::Background, Id::new("pav_ui")),
+            layer: LayerId::new(Order::Background, Id::new("pav_kit")),
         }
     }
 
@@ -162,7 +162,7 @@ impl Ui {
         let ready = theme::fonts_ready(ctx);
         if !ready {
             // The host skipped `add_fonts`: install them for the next frame, draw with its fonts now.
-            log::info!("pav_ui: installing the kit's fonts (call pav_ui::add_fonts where the egui context is made)");
+            log::info!("pav_kit: installing the kit's fonts (call pav_kit::add_fonts where the egui context is made)");
             theme::install_fonts(ctx);
         }
         let screen = ctx.content_rect();

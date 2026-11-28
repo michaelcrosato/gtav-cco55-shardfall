@@ -13,7 +13,7 @@ own docs are [`docs/REFERENCE.md`](../REFERENCE.md) and [`docs/MAKE_A_GAME.md`](
 gtf_app ──► gtf_game ──► pav_world ──► pav_core
    │            └──────────────────────► pav_core
    ├──► pav_app (window, input, audio, UI host) ──► pav_view ──► pav_render
-   │                                     ├──► pav_ui (10-foot UI kit, egui)
+   │                                     ├──► pav_kit (10-foot UI kit, egui)
    │                                     └──► pav_audio (synth mixer, music, voices)
    └──► pav_tools (agent CLI: capture, play, ui, input, soak...)
 ```
@@ -41,7 +41,7 @@ gtf_app ──► gtf_game ──► pav_world ──► pav_core
 4. `Freeway::post` reads the tick's events (crashes, hits, explosions), the meter, heat and
    anomaly counters.
 5. `Sim::frame` calls `Freeway::present`, which builds the `PlayFrame`; `pav_app` draws it with
-   `pav_view`/`pav_render`, `pav_ui` and `pav_audio`. Tools read the same frame (`gtf ui`,
+   `pav_view`/`pav_render`, `pav_kit` and `pav_audio`. Tools read the same frame (`gtf ui`,
    `capture hud=true`).
 
 State lives in `Freeway` (serde; snapshots and saves) and in the sim's entities. Randomness comes
@@ -176,7 +176,7 @@ second, so browser checks wait on log lines (`frontend: <page>`, `attract: ...`,
 | E2 `InputFrame` v2 | `pav_core/src/input.rs` (`PadState`, `pad`), `pav_app/src/input.rs` |
 | E3 game hook v2 | `pav_core/src/games/mod.rs` (`time_scale`, `world_paused`, `vehicles`, `present`) |
 | E4 presentation as data | `pav_core/src/present.rs` |
-| E5 the 10-foot UI kit | `crates/pav_ui/` |
+| E5 the 10-foot UI kit | `crates/pav_kit/` |
 | E6/E7 view and renderer | `pav_view/src/play.rs`, `pav_view/src/vehicles.rs`, `pav_render/src/` (sky, culling, spots, window kernel) |
 | E8 audio | `pav_audio/src/` (`bank.rs`, `loops.rs`, `music/`, `voice.rs`) |
 | E9 vehicles v2 | `pav_core/src/vehicle.rs` |

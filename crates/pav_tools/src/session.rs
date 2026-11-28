@@ -13,7 +13,7 @@ pub struct Gpu {
     /// closes a stage through a separate session with no GPU.
     studio_mode: pav_core::prop_preview::StudioMode,
     /// The UI kit's offscreen renderer for `capture hud=true`, made on first use.
-    ui: Option<pav_ui::Offscreen>,
+    ui: Option<pav_kit::Offscreen>,
     /// How long the last scene took the view to build (CPU milliseconds).
     pub view_ms: f64,
     /// The `view.atmosphere` of the last scene: a new preset starts without the last one's rain.
@@ -383,7 +383,7 @@ impl Session {
     }
 
     /// Renders like [`Session::render`] with the running game's UI (`PlayFrame::ui`, drawn by
-    /// `pav_ui`) over the picture. The flag is false when the scene publishes no `PlayFrame`
+    /// `pav_kit`) over the picture. The flag is false when the scene publishes no `PlayFrame`
     /// (then the picture has no UI). Headless: no perf readout, PlayStation glyphs for `Auto`.
     pub fn render_hud(&mut self, width: u32, height: u32) -> Result<(Vec<u8>, bool)> {
         let frame = self.sim.frame();
@@ -401,14 +401,14 @@ impl Session {
             gpu.builder.add_events(&events);
         }
         let scene = gpu.build(&frame, &camera, width as f32 / height as f32, &view, focus);
-        let host = pav_ui::HostInfo {
+        let host = pav_kit::HostInfo {
             device: pav_core::input::Device::PlayStation,
             keys: play.app.keys.as_deref(),
             view_proj: Some(scene.camera.proj * scene.camera.view),
             ..Default::default()
         };
         let Gpu { headless, renderer, ui, .. } = gpu;
-        let ui = ui.get_or_insert_with(|| pav_ui::Offscreen::new(&headless.device, pav_render::capture::OVERLAY_FORMAT));
+        let ui = ui.get_or_insert_with(|| pav_kit::Offscreen::new(&headless.device, pav_render::capture::OVERLAY_FORMAT));
         let rgba =
             pav_render::capture::render_to_rgba_with(renderer, &scene, width, height, |device, queue, encoder, target| {
                 ui.render(device, queue, encoder, target, (width, height), &play.ui, &host, play.map.as_deref());

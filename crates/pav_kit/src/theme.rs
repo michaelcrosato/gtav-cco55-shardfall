@@ -15,7 +15,7 @@ pub(crate) const UI_BOLD_TTF: &[u8] = include_bytes!("../../../assets/fonts/barl
 
 /// egui family names the kit draws with ([`add_fonts`] defines them).
 pub const FAMILY_DISPLAY: &str = "pav_display";
-pub const FAMILY_UI: &str = "pav_ui";
+pub const FAMILY_UI: &str = "pav_kit";
 pub const FAMILY_UI_BOLD: &str = "pav_ui_bold";
 
 /// Adds the kit's fonts as the named families [`FAMILY_DISPLAY`], [`FAMILY_UI`] and
@@ -24,7 +24,7 @@ pub const FAMILY_UI_BOLD: &str = "pav_ui_bold";
 ///
 /// ```ignore
 /// let mut fonts = egui::FontDefinitions::default();
-/// pav_ui::add_fonts(&mut fonts);
+/// pav_kit::add_fonts(&mut fonts);
 /// ctx.set_fonts(fonts);
 /// ```
 pub fn add_fonts(defs: &mut FontDefinitions) {

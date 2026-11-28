@@ -1,4 +1,4 @@
-//! The UI a hook game publishes (`PlayFrame::ui`, drawn by `pav_ui`) for agents: `ui` returns
+//! The UI a hook game publishes (`PlayFrame::ui`, drawn by `pav_kit`) for agents: `ui` returns
 //! the model as JSON, so the HUD and menus are checkable without pixels; `capture hud=true`
 //! and `filmstrip hud=true` draw it over the picture (`Session::render_hud`).
 

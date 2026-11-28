@@ -1,9 +1,9 @@
-//! Renders every demo page (`pav_ui::demo::pages`) over a stand-in city backdrop on a headless
+//! Renders every demo page (`pav_kit::demo::pages`) over a stand-in city backdrop on a headless
 //! GPU, at 1920x1080 and 960x540, to `out/ui/<page>_<w>x<h>.png`.
 //!
-//!   cargo run -p pav_ui --example gallery                 every page, both sizes
-//!   cargo run -p pav_ui --example gallery -- hud phone    some pages
-//!   cargo run -p pav_ui --example gallery -- fonts        the display-face comparison (Bebas Neue
+//!   cargo run -p pav_kit --example gallery                 every page, both sizes
+//!   cargo run -p pav_kit --example gallery -- hud phone    some pages
+//!   cargo run -p pav_kit --example gallery -- fonts        the display-face comparison (Bebas Neue
 //!                                                         and Passion One only if downloaded again)
 //!
 //! The glyph sheet renders once per glyph set (`glyphs_ps`, `glyphs_xbox`, `glyphs_keys`).
@@ -11,7 +11,7 @@
 use anyhow::Result;
 use egui::{Color32, Mesh, Rect, Shape, pos2, vec2};
 use pav_core::input::Device;
-use pav_ui::{HostInfo, Offscreen, demo};
+use pav_kit::{HostInfo, Offscreen, demo};
 
 const SIZES: [(u32, u32); 2] = [(1920, 1080), (960, 540)];
 
@@ -177,7 +177,7 @@ fn fonts(device: &wgpu::Device, queue: &wgpu::Queue) -> Result<()> {
     ];
     let mut ui = Offscreen::new(device, wgpu::TextureFormat::Rgba8Unorm);
     let mut defs = egui::FontDefinitions::default();
-    pav_ui::add_fonts(&mut defs);
+    pav_kit::add_fonts(&mut defs);
     let mut found = Vec::new();
     for (name, path) in candidates {
         if let Ok(bytes) = std::fs::read(path) {
@@ -200,7 +200,7 @@ fn fonts(device: &wgpu::Device, queue: &wgpu::Queue) -> Result<()> {
             let y = i as f32 * row_h;
             p.rect_filled(Rect::from_min_size(pos2(0.0, y), vec2(w as f32, row_h - 6.0)), 0.0, Color32::from_black_alpha(120));
             let fam = egui::FontFamily::Name((*name).into());
-            let label = egui::FontId::new(26.0, egui::FontFamily::Name(pav_ui::theme::FAMILY_UI_BOLD.into()));
+            let label = egui::FontId::new(26.0, egui::FontFamily::Name(pav_kit::theme::FAMILY_UI_BOLD.into()));
             p.text(pos2(30.0, y + 14.0), egui::Align2::LEFT_TOP, *name, label, Color32::from_rgb(0xff, 0x9a, 0x3d));
             p.text(
                 pos2(30.0, y + 50.0),

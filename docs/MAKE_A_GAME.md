@@ -182,7 +182,7 @@ crate calls `games::register(&ENTRY)` from its binaries and tests (`crates/gtf_g
 ## Limits today
 - `present` is how a bigger game shows itself (PLAN-style `PlayFrame`): its camera
   (`CameraIntent`), a 10-foot UI (`UiModel`: HUD, menus, wheels, phone, banners, prompts; drawn by
-  `crates/pav_ui`, readable with `pav ui` and `capture hud=true`), things drawn from game state
+  `crates/pav_kit`, readable with `pav ui` and `capture hud=true`), things drawn from game state
   (`DrawList`), the atmosphere and look (`ViewIntent`: sun, sky dome, fog, rain, wet streets,
   night lights, render style; `docs/REFERENCE.md`), loops and volumes (`AudioScene`), key maps and
   saves (`AppRequests`); player settings for the host and painterly looks: `docs/REFERENCE.md`

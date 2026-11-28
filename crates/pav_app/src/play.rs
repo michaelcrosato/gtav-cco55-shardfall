@@ -40,7 +40,7 @@ pub struct PlayShell {
     /// The element the pointer was over last frame.
     hovered: Option<String>,
     /// The 10-foot UI kit drawing the game's `UiModel`.
-    pub ui: pav_ui::Ui,
+    pub ui: pav_kit::Ui,
 }
 
 impl Default for PlayShell {
@@ -60,7 +60,7 @@ impl Default for PlayShell {
             frame_ms: 16.7,
             master: -1.0,
             hovered: None,
-            ui: pav_ui::Ui::new(),
+            ui: pav_kit::Ui::new(),
         }
     }
 }
@@ -98,7 +98,7 @@ impl PlayShell {
 
     /// The pointer over the game's UI: focus what it hovers (when that changes), accept what it
     /// clicks, open the settings from the touch gear.
-    pub fn pointer(&mut self, r: &pav_ui::UiResponse) {
+    pub fn pointer(&mut self, r: &pav_kit::UiResponse) {
         if r.hovered != self.hovered {
             if let Some(id) = &r.hovered {
                 self.pending.push(format!("ui.focus {id}"));

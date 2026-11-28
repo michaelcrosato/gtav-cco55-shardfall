@@ -1,7 +1,7 @@
 //! What a game shows and plays beyond the world itself, as plain data: the UI model (HUD, menus,
 //! wheels, phone, banners...), things to draw from game state, the camera, the atmosphere, the
 //! audio scene, the map picture and requests to the host (save files, settings). A game builds a
-//! [`PlayFrame`] each tick in `Game::present`; the engine's view, UI kit (`pav_ui`) and synth draw
+//! [`PlayFrame`] each tick in `Game::present`; the engine's view, UI kit (`pav_kit`) and synth draw
 //! and play it, and tools read it as JSON — so a game needs no window, GPU or audio code, and
 //! everything it shows is checkable without a display (PLAN.md §6.5 E4).
 

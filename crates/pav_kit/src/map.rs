@@ -44,7 +44,7 @@ impl MapCache {
         if self.tex.as_ref().is_none_or(|(v, s, _)| (*v, *s) != key) {
             let max = ctx.input(|i| i.max_texture_side).max(256);
             let image = map_image(m, max);
-            let handle = ctx.load_texture("pav_ui.map", image, TextureOptions::LINEAR);
+            let handle = ctx.load_texture("pav_kit.map", image, TextureOptions::LINEAR);
             self.tex = Some((m.version, [m.width, m.height], handle));
         }
         let (_, _, handle) = self.tex.as_ref()?;
