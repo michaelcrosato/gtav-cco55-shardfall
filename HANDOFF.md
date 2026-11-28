@@ -54,6 +54,12 @@ checks, the Windows build).
 - **Builds:** 4 vCPU, a fixed disk allowance: `CARGO_BUILD_JOBS=4`; test binaries are about
   120 MB each, so run the workspace's tests crate by crate and delete each suite's binary after
   its run (`PROGRESS.md` → Log has the recipe).
+- **Cloud containers:** sessions on the `gtav-cco55-shardfall` cloud environment get the
+  toolchain and tools from its setup script before Claude starts. Elsewhere, a fresh
+  container's hook and MCP server auto-install the toolchain at once and can leave it without
+  `cargo`; then run `rustup toolchain uninstall 1.98.1`, `rustup toolchain install 1.98.1
+  --profile minimal -c rustfmt -c clippy -t x86_64-pc-windows-gnu -t wasm32-unknown-unknown`
+  and `scripts/setup-linux.sh` (`PROGRESS.md` → Log, session 6).
 - **Looking at things:** script the REPL (`printf 'load scene=...\nstep ticks=...\ncapture
   hud=true out=...\n' | gtf repl`) and open every image; `ui` prints the UI model as JSON.
 - **Debugging a mission bot:** `bot_trace` in `tests/missions.rs` (ignored) prints the bot's

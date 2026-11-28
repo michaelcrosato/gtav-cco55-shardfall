@@ -881,6 +881,15 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
     and without it differ in 0 pixels (`out/m9/cull/`) — but building them cost the CPU about
     30 µs a car: downtown_street went from 5.26 ms a frame (over its 4 ms budget on this
     container) to 1.7 ms.
+- 2026-11-28 (session 6) — **Cloud setup lives in a cloud environment, not in the hook.** A
+  personal environment for this repository, `gtav-cco55-shardfall`, has a setup script that
+  installs, before Claude starts: the pinned toolchain (rustfmt, clippy, the windows-gnu and
+  wasm32 targets), the hook's packages, mingw-w64, `xwd`, Wine, wasm-bindgen 0.2.129 and the
+  creature compiler. The hook and the shardfall MCP server start together, so a toolchain that
+  either of them installs races the other (Log, session 6). The hook and `.mcp.json` are
+  unchanged. The environment's network allows the package registries plus static.rust-lang.org,
+  github.com, release-assets, raw and media.githubusercontent.com, zenodo.org and
+  mocap.cs.cmu.edu (the last four are the motion and asset import tools' sources).
 
 ## Open issues
 - **The evasion bot is sensitive to the order of events:** one extra random draw elsewhere
@@ -1142,4 +1151,35 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
     unseen culling.
   - Then `dist/GrandTheftFreeway-BX.html` was committed, both files were sent, the PR
     description was brought up to date, and the final report was given in chat.
+- 2026-11-28 — **Session 6: environment check** (no game or engine code changed). In a fresh
+  container, three things broke the tools:
+  - **A half-installed toolchain.** The SessionStart hook's `cargo build` and the shardfall MCP
+    server's `cargo run` both made rustup install 1.98.1 at once. The installs collided
+    (`detected conflict` on the windows-gnu `rust-std`) and left only rustc and rustfmt: the
+    hook failed after 13.5 s, nothing was built and the MCP server closed. Reinstalled with
+    rustfmt, clippy and the windows-gnu and wasm32 targets; a cloud environment now installs it
+    before Claude starts (Decisions).
+  - **Wine and TMPDIR.** The image now sets `TMPDIR=/tmp`, and Ubuntu's Wine 9.0 aborts at
+    startup (`free(): invalid pointer`) whenever TMPDIR is set: Debian's private wineserver
+    directory code frees the variable's string. `scripts/smoke-windows.sh` unsets it.
+  - **The Chromium wrapper.** The image's headless shell is now a Chrome 158 build behind a
+    wrapper that drops `--use-angle=swiftshader` unless `CHROMIUM_KEEP_GL_SWITCHES=1`. Without
+    the switch the WebGPU device is lost ("Destroyed") as the game first draws, in Playwright's
+    own Chrome 153 too. `scripts/web-check.mjs` sets the variable; `scripts/check-wgsl.sh` draws
+    nothing and passes either way.
+  - **Installed:** mingw-w64, x11-apps (`xwd`) and Wine 9.0 (`scripts/setup-linux.sh`);
+    wasm-bindgen 0.2.129 (the release binary, SHA-256 checked); the creature compiler (`npm
+    ci`; its 6 tests pass).
+  - **Checked** (captures in `out/envcheck/`, looked at):
+    - debug `pav` + `gtf` built cold in 4 min 44 s; `gtf mcp` answers `initialize` and lists
+      86 tools;
+    - `freeway/dev` captured with the HUD on lavapipe; the native window under Xvfb boots in
+      3.4 s and plays the attract loop;
+    - fmt clean; WGSL 7/7 in Tint; clippy `-D warnings` on gtf_game and gtf_app (all targets)
+      and wasm clippy clean; gtf_game 174 passed, 0 failed, 26 ignored;
+    - the web build is byte-identical to the committed `dist/GrandTheftFreeway-BX.html`
+      (SHA-256 `f309a6a4…`); in headless Chromium it boots, shows the title at 90 s and starts
+      the attract loop at 431 s;
+    - the Windows build (4 min 14 s): the game boots under Wine in 5.4 s and plays the attract
+      loop; `scripts/smoke-windows.sh` boots `shardfall.exe` in 0.8 s.
 
