@@ -719,6 +719,9 @@ fn lob(from: Vec3, to: Vec3) -> Vec3 {
     Vec3::new(d.x / t, (d.y + 0.5 * 9.81 * t * t) / t, d.z / t)
 }
 
+/// The book's lines made from `content/freeway/enemies.toml` (enemies' names): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

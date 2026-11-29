@@ -933,6 +933,9 @@ impl Freeway {
     }
 }
 
+/// The book's lines made from `content/freeway/protagonists.toml` (the crew's names and words): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

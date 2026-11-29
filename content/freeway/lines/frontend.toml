@@ -1,0 +1,8 @@
+# The title screen, the main menu, the pause menu and its tabs, settings, saves, the credits, the attract mode and the UI gallery.
+# Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+
+[lines]
+
+[notes]
+
+[max]

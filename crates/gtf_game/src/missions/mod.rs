@@ -619,6 +619,103 @@ impl Act {
 static CACHE: Mutex<Vec<(String, String, Arc<MissionDef>)>> = Mutex::new(Vec::new());
 
 /// The mission `key`.
+/// The missions' lines for the book (`crate::lines`), under `mission.<key>.`: `title`, `text`,
+/// `reward`, `medal.<id>`, `name.<actor>`, `spawn.<id>`, `fail.<i>`, and per step
+/// `step.<i>.` (`objective`, `help`, `prompt`, `line.<j>`, `choice.<id>.title|line.<j>`,
+/// `start.<a>|done.<a>` for an action's words, `fail.<i>`, `sub.<k>.` for a parallel step's
+/// parts). The developer's test missions are left out.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    use crate::lines::key_id;
+    for (key, _) in FILES {
+        if key.starts_with("dev_") {
+            continue;
+        }
+        let Ok(d) = get(key) else { continue };
+        let m = format!("mission.{}", key_id(key));
+        b.add(format!("{m}.title"), &d.title, Some("A mission's title (map, card, pause menu)."));
+        b.add(format!("{m}.text"), &d.text, Some("A mission's pitch, on its card."));
+        if let Some((from, body)) = &d.reward.text {
+            b.add(format!("{m}.reward"), body, Some(&format!("A text from {from} after the mission.")));
+        }
+        for md in &d.medals {
+            b.add(format!("{m}.medal.{}", key_id(&md.id)), &md.text, Some("A medal's goal (result card)."));
+        }
+        for (actor, name) in &d.names {
+            b.add(format!("{m}.name.{}", key_id(actor)), name, Some("A speaker's name over subtitles."));
+        }
+        for sp in &d.spawn {
+            if let Some(n) = &sp.name {
+                b.add(format!("{m}.spawn.{}", key_id(&sp.id)), n, Some("A target's name (map, HUD)."));
+            }
+        }
+        for (i, f) in d.fail.iter().enumerate() {
+            b.add(format!("{m}.fail.{i}"), &f.reason, Some("Why the mission failed (its card)."));
+        }
+        for (i, st) in d.step.iter().enumerate() {
+            step_lines(b, &format!("{m}.step.{i}"), st);
+        }
+    }
+}
+
+fn step_lines(b: &mut pav_core::lines::Book, id: &str, st: &StepDef) {
+    use crate::lines::key_id;
+    if let Some(o) = &st.objective {
+        b.add(format!("{id}.objective"), o, Some("Objective: a short command on the HUD."));
+    }
+    if let Some(h) = &st.help {
+        b.add(format!("{id}.help"), h, Some("Help box: a control or a rule."));
+    }
+    if let Some(p) = &st.prompt {
+        b.add(format!("{id}.prompt"), p, Some("A button prompt."));
+    }
+    for (j, l) in st.lines.iter().enumerate() {
+        b.add(format!("{id}.line.{j}"), &l.text, Some(&format!("{} says it.", speaker_note(&l.who))));
+    }
+    for c in &st.options {
+        let cid = format!("{id}.choice.{}", key_id(&c.id));
+        b.add(format!("{cid}.title"), &c.title, Some("A choice card's title."));
+        for (j, l) in c.lines.iter().enumerate() {
+            b.add(format!("{cid}.line.{j}"), l, Some("A line on a choice card."));
+        }
+    }
+    for (when, actions) in [("start", &st.on_start), ("done", &st.on_done)] {
+        for (a, act) in actions.iter().enumerate() {
+            action_lines(b, &format!("{id}.{when}.{a}"), act);
+        }
+    }
+    for (i, f) in st.fail.iter().enumerate() {
+        b.add(format!("{id}.fail.{i}"), &f.reason, Some("Why the mission failed (its card)."));
+    }
+    for (k, sub) in st.steps.iter().enumerate() {
+        step_lines(b, &format!("{id}.sub.{k}"), sub);
+    }
+}
+
+/// An action's words: a text message, a note's title and body, a help line.
+pub(crate) fn action_lines(b: &mut pav_core::lines::Book, id: &str, act: &Action) {
+    match act {
+        Action::Text { from, body } => {
+            b.add(id.to_string(), body, Some(&format!("A text from {}.", speaker_note(from))));
+        }
+        Action::Note { title, body } => {
+            b.add(format!("{id}.title"), title, Some("A notification's title."));
+            b.add(format!("{id}.body"), body, Some("A notification's text."));
+        }
+        Action::Help(h) => b.add(id.to_string(), h, Some("Help box: a control or a rule.")),
+        _ => {}
+    }
+}
+
+/// Who a speaker key is, for a translator's note.
+fn speaker_note(who: &str) -> String {
+    match who {
+        "dez" => "Dez (cocky young repo man)".into(),
+        "mack" => "Mack (old getaway driver, dry)".into(),
+        "roxy" => "Roxy (blunt stunt driver, a woman)".into(),
+        other => other.replace('_', " "),
+    }
+}
+
 pub fn get(key: &str) -> Result<Arc<MissionDef>> {
     let (_, built_in) = FILES
         .iter()

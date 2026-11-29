@@ -1,0 +1,8 @@
+# Free roam: shops and their counters, the police and wanted level, driving, the radio, the crew switch, deaths and arrests.
+# Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+
+[lines]
+
+[notes]
+
+[max]

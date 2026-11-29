@@ -39,6 +39,7 @@ pub mod glass;
 pub mod gps;
 pub mod heat;
 pub mod hud;
+pub mod lines;
 pub mod looks;
 pub mod missions;
 pub mod pad;
@@ -129,6 +130,7 @@ pub fn validate_content() -> Vec<String> {
 
 pub fn register() {
     pav_core::games::register(&ENTRY);
+    lines::install();
 }
 
 /// Seconds the weapon wheel button must be held before the wheel opens (a tap swaps to the last

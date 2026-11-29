@@ -1,0 +1,8 @@
+# The mission runner's own words: cards, results, medals, fails and checkpoints (each mission's own text is made from its file).
+# Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+
+[lines]
+
+[notes]
+
+[max]

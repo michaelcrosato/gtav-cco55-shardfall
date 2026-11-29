@@ -320,3 +320,6 @@ impl Freeway {
         })
     }
 }
+
+/// The book's lines made from `content/freeway/frontend.toml` (the title, menus and cards' words): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}

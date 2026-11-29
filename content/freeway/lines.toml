@@ -1,0 +1,40 @@
+# The words players read, by id (AI Hub Languages v1; crates/gtf_game/src/lines.rs). This file
+# holds the language, the names to keep and the translators' brief; the lines themselves are in
+# content/freeway/lines/*.toml (written by hand, one file per area of the game) and made from the
+# game data (missions, activities, vehicles, weapons, shops, the crew, the radio). The page
+# carries the whole book as its game-lines block; `gtf lines` prints it.
+#
+# - Ids: lowercase words joined by dots, saying where the line is used. Keep an id once the game
+#   is published: translations are filed under it.
+# - Whole sentences with {blanks}: "{count} stars", never "you have " + n + " stars". {count}
+#   picks a plural form (one, other...).
+# - Markup stays as written: ~y~ ~b~ ~r~ ~g~ ~o~ ~p~ colour the words after them until ~s~;
+#   ~n~ breaks the line; ~btn:NAME~ draws a controller button (~btn:r2~, ~btn:south~).
+# - [notes]: who speaks a line, to whom, where it shows. [max]: the width of a tight line.
+# - Developer text that shows in the game goes under ids starting with "dev.".
+
+language = "en"
+names = [
+    "Grand Theft Freeway-BX", "Paloma Bay", "Route 404", "Dez", "Dez Ortega", "Mack", "Mack Kincaid",
+    "Roxy", "Roxy Vance", "SPPD", "SPNN", "Freeway FM", "Westside", "K-SURF", "Radio Sol", "Smooth",
+    "Okami Kaze", "Pretzel", "Pavilion", "52in1",
+]
+brief = """
+Grand Theft Freeway-BX is an open-world crime caper set in Paloma Bay, a sunny Californian coastal city cut through by Route 404, a freeway everyone hates. The player steals cars, takes on missions, outruns the police (the SPPD) and switches between three crooks who are planning one perfect job, the Freeway Job: Dez Ortega (a young repo man, quick and cocky, a man), Mack Kincaid (a retired getaway driver with a gravel voice, a man) and Roxy Vance (a sharp-tongued stunt driver, a woman).
+
+The tone is satire with a warm heart, in the spirit of crime-caper films: quick dialogue, deadpan jokes, parody brands and radio adverts, never cruel for its own sake. Characters speak casually and swear mildly at most; keep their voices distinct (Dez cocky, Mack dry and fatherly, Roxy blunt). Address the player with the familiar form of "you" where a language has one, as games usually do.
+
+Brands, radio stations, places and car models are made-up names (Okami Kaze, Fenwick, SPNN, Freeway FM, the Pretzel interchange): keep them as they are, as the names list says. Street signs and other words painted in the world stay in English. Objectives are short commands ("Get in the car."); keep them short, as they sit on the HUD.
+
+Lines carry light markup that must stay exactly as written: ~y~, ~b~, ~r~, ~g~, ~o~ and ~p~ colour the words after them until ~s~ (a yellow car to get in, blue police), ~n~ breaks the line, and ~btn:r2~ (any ~btn:...~) draws a controller button. Move the markup with the words it colours. {blanks} are filled by the game: keep their names.
+
+Grand Theft Freeway-BX is a spiritual successor to the open-world crime games of the 2010s, built on Pavilion, an engine made for AI agents, and played on 52in1.
+"""
+
+[lines]
+"game.name" = "Grand Theft Freeway-BX"
+"game.tagline" = "Three crooks, one freeway, one perfect job"
+
+[notes]
+"game.name" = "The game's name: keep it as it is."
+"game.tagline" = "Under the game's name on the title screen."

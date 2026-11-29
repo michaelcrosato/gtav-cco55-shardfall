@@ -1,0 +1,8 @@
+# The HUD: radar and map labels, cash, wanted stars, the weapon and character wheels, prompts, help, notifications and the phone.
+# Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+
+[lines]
+
+[notes]
+
+[max]

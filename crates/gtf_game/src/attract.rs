@@ -867,3 +867,6 @@ impl Freeway {
         })
     }
 }
+
+/// The book's lines made from `content/freeway/attract.toml` (the attract mode's captions): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}

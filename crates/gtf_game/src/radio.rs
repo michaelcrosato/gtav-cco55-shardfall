@@ -736,6 +736,9 @@ impl Radio {
     }
 }
 
+/// The book's lines made from `content/freeway/radio.toml` (stations, hosts and the scanner): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

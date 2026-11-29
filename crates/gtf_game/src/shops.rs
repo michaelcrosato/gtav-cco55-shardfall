@@ -550,3 +550,6 @@ impl Freeway {
         counter_point(city, key, at.as_deref())
     }
 }
+
+/// The book's lines made from `content/freeway/shops.toml` (shops and what they sell): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}

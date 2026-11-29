@@ -167,3 +167,6 @@ impl Freeway {
         self.activities.done.insert(id.to_string());
     }
 }
+
+/// The book's lines made from `content/freeway/activities.toml` (stunt jumps, the Lost Shields): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}

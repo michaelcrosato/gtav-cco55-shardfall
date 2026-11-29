@@ -971,6 +971,9 @@ fn sound(cue: &str, pos: Vec3, gain: f32) -> SimEvent {
     SimEvent::Sound { cue: cue.into(), pos: Some(pos), gain, pitch: 1.0 }
 }
 
+/// The book's lines made from `content/freeway/weapons.toml` (weapons' names): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

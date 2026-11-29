@@ -227,3 +227,6 @@ pub fn repaint(sim: &mut Sim, id: EntityId) {
     let now = a.colors.iter().position(|c| *c == v.def.color).unwrap_or(0);
     v.def.color = a.colors[(now + 1) % a.colors.len()].clone();
 }
+
+/// The book's lines made from `content/freeway/vehicles.toml` (vehicles' names): see `crate::lines`.
+pub fn add_lines(_b: &mut pav_core::lines::Book) {}
