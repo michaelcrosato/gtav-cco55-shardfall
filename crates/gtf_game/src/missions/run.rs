@@ -2064,18 +2064,22 @@ impl Freeway {
         }
     }
 
+    /// Whether mission `d` may start now, from its marker or its contact's call. A 52in1 cash
+    /// round offers the activities (hold-ups, the race), each once, and not the story: there is no
+    /// story to unlock them, a story mission outlasts the round, and its crook's wallet would
+    /// count as cash earned.
+    pub(crate) fn offered(&self, d: &super::MissionDef) -> bool {
+        let round = self.session.as_ref().and_then(|s| s.scene()).is_some_and(|r| matches!(r, RoundScene::Round { .. }));
+        if round { d.activity && !self.missions.passed(&d.key) } else { self.missions.open(d) }
+    }
+
     /// The missions that may be picked up in this district now, and where.
     pub fn open_missions(&self) -> Vec<(String, Vec3)> {
         let Some(city) = self.city.as_ref() else { return Vec::new() };
         let district = if self.mode == "dev" { "dev" } else { "" };
-        // A 52in1 cash round offers the activities (hold-ups, the race), each once, and not the
-        // story: there is no story to unlock them, and a story mission outlasts the round.
-        let round = self.session.as_ref().and_then(|s| s.scene()).is_some_and(|r| matches!(r, RoundScene::Round { .. }));
         super::all()
             .iter()
-            .filter(|d| {
-                d.district == district && if round { d.activity && !self.missions.passed(&d.key) } else { self.missions.open(d) }
-            })
+            .filter(|d| d.district == district && self.offered(d))
             .filter_map(|d| {
                 let b = d.blip.as_ref()?;
                 let p = anchor::point(city, &Anchor::parse(&b.at).ok()?)?;

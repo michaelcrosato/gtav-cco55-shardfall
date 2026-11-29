@@ -2223,7 +2223,7 @@ impl Freeway {
                 // (The story's next, not the Proving Grounds' test missions.)
                 let next = missions::all()
                     .into_iter()
-                    .find(|d| !d.activity && d.district != "dev" && self.missions.open(d) && d.blip.is_some());
+                    .find(|d| !d.activity && d.district != "dev" && self.offered(d) && d.blip.is_some());
                 match next {
                     Some(d) => {
                         let who = protagonists::def()

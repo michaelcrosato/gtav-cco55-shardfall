@@ -154,7 +154,7 @@ impl Freeway {
     }
 
     /// The contacts: the other protagonists, then the people missions come from.
-    fn contacts(&self) -> Vec<(String, String)> {
+    pub fn contacts(&self) -> Vec<(String, String)> {
         let mut v: Vec<(String, String)> = Vec::new();
         // (Never the crook holding the phone, though their own missions name them.)
         let mut me = None;
@@ -298,9 +298,8 @@ impl Freeway {
                 self.phone.calls += 1;
                 events.push(SimEvent::Sound { cue: "phone.ring".into(), pos: None, gain: 1.0, pitch: 1.0 });
                 // A contact with a mission ready starts it; the rest have a word.
-                let job = crate::missions::all()
-                    .into_iter()
-                    .find(|d| d.contact.as_deref() == Some(key.as_str()) && self.missions.open(d));
+                let job =
+                    crate::missions::all().into_iter().find(|d| d.contact.as_deref() == Some(key.as_str()) && self.offered(d));
                 match job {
                     Some(d) if self.missions.run.is_none() => {
                         self.phone.close();
