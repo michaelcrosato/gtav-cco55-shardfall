@@ -214,6 +214,26 @@ twice).
   still takes 0.5-1 s a frame (4-5 s for the first, while it compiles), whatever is switched off:
   the logic above is what keeps a round right there.
 
+### Hook games (E15)
+A game on the hook (`pav_core::games::Game`, e.g. the starter game or Grand Theft Freeway-BX)
+plays the hub's parallel, ghost and moments rounds through the same `pav_app::round`. The page's
+`default_scene` names the game (`AppConfig`); when the hub says who plays, the round's scene is
+built from the game's key, so replays, rewind and every tool see a round as any other scene:
+
+- `<KEY>/round/<mode>/<seat>`: parallel or ghost, every copy from the same start, the seat
+  choosing who plays; `<KEY>/moment/<id>`: one of the game's moments (`RoundScene::parse`).
+- `Game::round` returns the standing (`RoundView`): the score the hub ranks by and its label in
+  the player's language, up to six stats, a moment's outcome (and what an undecided one counts as
+  at time-up), and for ghost what this player shows as (a kind and an object of the frame) and
+  what each kind of another player's ghost is drawn as (tinted copies, never in the world).
+- The app reports progress, the result and the moment's outcome, sends and draws the ghosts,
+  forwards the game's DualSense extras (`AppRequests::pad`) and applies the player's volumes
+  (`hub::volumes`). The page's tags come from the game's own hub file (`build-web.sh --hub`).
+
+The starter game is the small example (`crates/pav_core/src/games/starter.rs`, its moments
+`three` and `five`; `crates/pav_core/tests/rounds.rs`); Grand Theft Freeway-BX is the big one
+(`docs/gtf/HUB.md`).
+
 ### Moments: "Clear each moment's goal before its time runs out"
 A round of moments is three short moments, each loaded afresh: `info.moment` names one of
 `pav_core::arpg::moments::MOMENTS` (the scene `moment/<id>` in the tools). Each is the Proving

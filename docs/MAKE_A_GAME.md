@@ -117,6 +117,7 @@ impl Game for MyGame {
     fn present(&self, sim: &Sim) -> Option<PlayFrame>; // camera, UI, drawing, sky, audio as data
     fn history_seconds(&self) -> Option<f32>;       // rewind window (0 = off)
     fn legacy_controls(&self) -> bool;              // false: the demo's player actions are off
+    fn round(&self, sim: &Sim) -> Option<RoundView>; // a 52in1 round's standing (docs/AI_HUB.md)
 }
 pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()>; // the scene; sets sim.state.play
 ```
@@ -210,8 +211,6 @@ one table of which button, key or mouse button does what):
   `crates/pav_audio/src/default_bank.toml`; a game's binary adds its own); the older events
   (`Coin`, `Hit`...) still play their fixed sounds. Radio stations by genre, talk segments and
   babble voices: `docs/REFERENCE.md` → Radio and voices.
-- A game can live in its own crate (`crates/gtf_game`, `games::register`), or compile into
-  `pav_core/src/games/` beside Shardfall.
 - The window's controls card lists the engine demo's keys unless the game presents itself.
 
 ## Report back
