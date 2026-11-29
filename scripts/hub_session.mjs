@@ -13,12 +13,15 @@
  *
  * usage (from a folder where Node's `playwright` 1.63 is installed, as for scripts/hub_live.mjs):
  *   node /path/to/shardfall/scripts/hub_session.mjs 52IN1_CHECKOUT OUT_DIR \
- *     [--modes=parallel,ghost,co-op,versus,moments] [--relay=co-op,ghost] [--limit=45]
+ *     [--modes=parallel,ghost,co-op,versus,moments] [--relay=co-op,ghost] [--limit=45] \
+ *     [--page=games/shardfall-v3.html] [--slug=shardfall]
  * The checkout: the sparse 52in1 clone of scripts/hub_live.mjs plus /session/ (the session page),
- * with games/shardfall-v3.html the page to test (copy target/hub/pages/shardfall.html there).
- * data/games.json is served as the hub's scan would write it for that page: the checkout's
- * Shardfall entry with the page's own hub:* metas over it (scripts/lib/parse.mjs parseHead, as
- * scripts/scan.mjs folds them in), so the deal sees every mode the page declares.
+ * with --page the page to test (by default games/shardfall-v3.html: copy
+ * target/hub/pages/shardfall.html there). data/games.json is served as the hub's scan would write
+ * it for that page: the checkout's entry for --slug (run the checkout's scripts/scan.mjs for a game
+ * the wall doesn't have yet) with the page's own hub:* metas over it (scripts/lib/parse.mjs
+ * parseHead, as scripts/scan.mjs folds them in), so the deal sees every mode the page declares.
+ * A game built on the engine (Grand Theft Freeway-BX, say) is tested the same way.
  *
  * Each round: a fresh night of two seats; the host sets one round and the Play filter to the
  * mode, presses Start; both press Ready on the hub's card; the hub deals Shardfall, loads both
@@ -67,15 +70,16 @@ const LOCAL_MODES = listOf(flag('modes', 'parallel,ghost,co-op,versus,moments'))
 const RELAY_MODES = listOf(flag('relay', 'co-op,ghost'));
 for (const m of [...LOCAL_MODES, ...RELAY_MODES]) if (!MODES[m]) throw new Error(`unknown mode ${m}: one of ${Object.keys(MODES).join(', ')}`);
 
-const GAME_FILE = path.join(ROOT, 'games/shardfall-v3.html');
+const GAME_FILE = path.join(ROOT, flag('page', 'games/shardfall-v3.html'));
+const SLUG = flag('slug', 'shardfall');
 const { staticHandler } = await import(path.join(ROOT, 'scripts/lib/serve.mjs'));
 const { parseHead } = await import(path.join(ROOT, 'scripts/lib/parse.mjs'));
 const { modesOf } = await import(path.join(ROOT, 'lib/hub/round.js'));
 
 // The library as the hub's scan would write it for this page: the entry, the page's hub metas over it.
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/games.json'), 'utf8'));
-const base_entry = manifest.games.find((g) => g.slug === 'shardfall');
-if (!base_entry) throw new Error('data/games.json has no shardfall entry');
+const base_entry = manifest.games.find((g) => g.slug === SLUG);
+if (!base_entry) throw new Error(`data/games.json has no ${SLUG} entry (scripts/scan.mjs writes one for each page in games/)`);
 const head = parseHead(fs.readFileSync(GAME_FILE, 'utf8'));
 const entry = { ...base_entry, ...head.hub };
 const library = { ...manifest, games: [entry] };
