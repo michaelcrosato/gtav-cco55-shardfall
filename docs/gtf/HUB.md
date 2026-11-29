@@ -26,9 +26,16 @@ builds the game for the browser and packs one self-contained page (`scripts/pack
   English) with `<html lang="en">`, then the fonts for every script the hub translates into
   (`assets/fonts`, OFL) as `font-NAME` blocks.
 
-The page is about 19.9 MB (the wasm is 37.6 MB, 11.0 MB gzipped), inside the hub's 25 MiB. It is
-not run through `wasm-opt`: Ubuntu's binaryen 108 breaks wasm-bindgen's externref table, and
-`scripts/build-web.sh` refuses `--wasm-opt` with it.
+The page is about 19.0 MB (the wasm is 32.2 MB, 10.4 MB gzipped, built without the functions'
+names: `build-web.sh --no-names`), inside the hub's 25 MiB. It is not run through `wasm-opt`:
+Ubuntu's binaryen 108 breaks wasm-bindgen's externref table, and `scripts/build-web.sh` refuses
+`--wasm-opt` with it.
+
+**Room for the translations.** Each language the hub adds repeats every line under its id: about
+76.5 kB a language for this book (its ids, 28 kB, weigh more than its English). With all 79 the
+page comes to about 23.9 MiB, so keep the book about this size. A line added costs its id and
+about twice its English in every language; the radio's on-screen talk (the DJs' cards and SPNN's
+subtitles, 8,390 characters) stays English for that reason (`PROGRESS.md`, Decisions).
 
 Outside a session (no hub, or not in the hub's frame) the page plays as it always has: the boot
 splash, the title over the city, the story and free roam, the attract loop on phones.
@@ -47,10 +54,12 @@ player allows each (`AIHubSettings.dualsense`), and gives them back when a round
 a control that works on any pad and on keys:
 
 - **Light bar:** the crook played's own colour (Dez green, Mack blue, Roxy pink); police red and
-  blue in turn at three stars or more; a dark red while wasted or busted.
+  blue in turn at three stars or more; a dark red while wasted or busted. On the title, the menus
+  before play, the loading cards and the attract loop nobody is playing: the light goes back to
+  52in1, which glows it from the page's `theme-color`.
 - **Adaptive triggers:** at the wheel R2 (the throttle) pushes back lightly and L2 (the brake)
-  firmly; on foot with a gun in hand R2 takes 52in1's `weapon` effect, a trigger's break. A menu
-  or a pause lets both go.
+  firmly; on foot with a gun in hand R2 takes 52in1's `weapon` effect, a trigger's break. Every
+  page but play lets both go (the pause menu keeps the light).
 - **Haptics:** the game's rumbles (`AppRequests::vibrate`: crashes, landings, gunfire, hits),
   played by the hub's bridge in the browser.
 - **Touchpad:** its press opens the map.
