@@ -57,7 +57,8 @@ for (const r of RUNS) {
     return { x: b.x, y: b.y, w: b.width, h: b.height, iw: innerWidth, ih: innerHeight, cw: c.width, ch: c.height, dpr: devicePixelRatio };
   });
   const fills = fill && Math.abs(fill.x) < 1 && Math.abs(fill.y) < 1 && Math.abs(fill.w - fill.iw) < 1 && Math.abs(fill.h - fill.ih) < 1;
-  const language = log.find((l) => l.startsWith('language: '));
+  // (The page's log lines carry a time and a level first: "[ 0.072s] INFO  language: ar-XB (of en)".)
+  const language = log.map((l) => l.match(/language: .*/)?.[0]).find(Boolean);
   const shows = Boolean(language?.startsWith(`language: ${r.lang} `));
   const title = log.some((l) => l.includes('frontend: title'));
   const ok = fills && shows && title && !errors.length;
