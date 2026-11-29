@@ -89,9 +89,11 @@ pub struct PadFx {
     /// The hero's potions and level last frame (a drink, a level gained: the player's own).
     last_potions: Option<u32>,
     last_level: Option<u32>,
-    /// What the light bar and R2 were last told ("" = given back to the hub, let go).
+    /// What the light bar and R2 were last told ("" = given back to the hub, let go), and L2 (a
+    /// hook game's: `hook_extras`).
     light: String,
     trigger: String,
+    left: String,
     /// Rumble running until (clock seconds), and how strong.
     until: f64,
     strength: f32,
@@ -279,6 +281,10 @@ impl PadFx {
             self.trigger.clear();
             set_trigger("right", "");
         }
+        if !self.left.is_empty() {
+            self.left.clear();
+            set_trigger("left", "");
+        }
     }
 }
 
@@ -288,6 +294,29 @@ impl PadFx {
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn web_rumble(strong: f32, weak: f32, ms: u32) {
     js::rumble(strong.clamp(0.0, 1.0) as f64, weak.clamp(0.0, 1.0) as f64, ms);
+}
+
+impl PadFx {
+    /// A hook game's light bar and triggers (`AppRequests::pad`): what changed is sent, and only
+    /// what the player's 52in1 settings allow (the rest is given back to the hub).
+    pub fn hook_extras(&mut self, want: &pav_core::present::PadExtras, hub: Option<&crate::hub::Settings>) {
+        let ds = hub.map(|h| &h.dualsense).filter(|d| d.connected);
+        let light = if ds.is_some_and(|d| d.lightbar) { want.light.as_str() } else { "" };
+        if light != self.light {
+            self.light = light.to_string();
+            set_light(light);
+        }
+        let triggers = ds.is_some_and(|d| d.triggers);
+        let (left, right) = if triggers { (want.left_trigger.as_str(), want.right_trigger.as_str()) } else { ("", "") };
+        if left != self.left {
+            self.left = left.to_string();
+            set_trigger("left", left);
+        }
+        if right != self.trigger {
+            self.trigger = right.to_string();
+            set_trigger("right", right);
+        }
+    }
 }
 
 fn set_light(color: &str) {
@@ -373,5 +402,39 @@ mod tests {
         assert_eq!(speaker_cue(true, true, Some(3)), Some("unique"));
         assert_eq!(speaker_cue(false, false, Some(1)), None);
         assert_eq!(speaker_cue(false, false, None), None);
+    }
+
+    #[test]
+    fn a_hook_games_extras_go_only_where_the_player_allows() {
+        let want = pav_core::present::PadExtras {
+            light: "#ff7a3d".into(),
+            left_trigger: r#"{"kind":"resist","from":0.1,"strength":0.55}"#.into(),
+            right_trigger: r#"{"kind":"weapon","from":0.3,"to":0.55,"strength":0.6}"#.into(),
+        };
+        let mut fx = PadFx::default();
+        let sent = |fx: &PadFx| (fx.light.clone(), fx.left.clone(), fx.trigger.clone());
+        // Outside 52in1, and with no DualSense, nothing is sent.
+        fx.hook_extras(&want, None);
+        assert_eq!(sent(&fx), Default::default());
+        let mut h = crate::hub::Settings::default();
+        h.dualsense.lightbar = true;
+        h.dualsense.triggers = true;
+        fx.hook_extras(&want, Some(&h));
+        assert_eq!(sent(&fx), Default::default(), "no DualSense connected");
+        // The light bar allowed, the triggers not.
+        h.dualsense.connected = true;
+        h.dualsense.triggers = false;
+        fx.hook_extras(&want, Some(&h));
+        assert_eq!(sent(&fx), ("#ff7a3d".into(), String::new(), String::new()));
+        // Both allowed; then the game lets the triggers go (a menu).
+        h.dualsense.triggers = true;
+        fx.hook_extras(&want, Some(&h));
+        assert_eq!(sent(&fx), (want.light.clone(), want.left_trigger.clone(), want.right_trigger.clone()));
+        fx.hook_extras(&pav_core::present::PadExtras { light: want.light.clone(), ..Default::default() }, Some(&h));
+        assert_eq!(sent(&fx), (want.light.clone(), String::new(), String::new()));
+        // The round over: all of it given back to the hub.
+        fx.hook_extras(&want, Some(&h));
+        fx.release();
+        assert_eq!(sent(&fx), Default::default());
     }
 }

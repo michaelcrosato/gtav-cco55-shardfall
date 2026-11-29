@@ -1177,6 +1177,22 @@ pub struct AppRequests {
     pub mouse_look: bool,
     /// The player's display settings (a new `serial` means new ones): apply them.
     pub display: Option<DisplayRequest>,
+    /// The DualSense's light bar and adaptive triggers ([`PadExtras`]).
+    pub pad: PadExtras,
+}
+
+/// The DualSense's extras a game asks for (AI Hub Catalogue v1, *The DualSense*). The host sends
+/// them only through 52in1 (`AIHubSettings.dualsense`), only while the player allows each, and
+/// gives them back when the round ends; the game never opens the controller itself.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PadExtras {
+    /// The light bar's colour, `#rrggbb`; empty gives it back to the hub (the cabinet's glow).
+    pub light: String,
+    /// The adaptive triggers' effects as 52in1's JSON (`{"kind":"resist","from":0.1,
+    /// "strength":0.4}`, `weapon` with `to`, `vibrate` with `frequency`); empty lets it go.
+    pub left_trigger: String,
+    pub right_trigger: String,
 }
 
 /// Display settings a game asks its host for (PLAN §5.9's Display page). Full screen and v-sync

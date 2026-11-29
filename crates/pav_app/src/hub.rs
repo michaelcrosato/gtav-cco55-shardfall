@@ -305,6 +305,12 @@ pub struct DualSense {
     pub aim: bool,
 }
 
+/// What the player's 52in1 settings make of a game's own volumes: (effects, music), each a
+/// factor 0..1 (1 outside 52in1). The hub applies its master volume and vibration itself.
+pub fn volumes(settings: Option<&Settings>) -> (f32, f32) {
+    settings.map_or((1.0, 1.0), |s| (s.effects.clamp(0.0, 1.0), s.music.clamp(0.0, 1.0)))
+}
+
 /// The player's 52in1 settings, when the hub runs the game.
 pub fn settings() -> Option<Settings> {
     #[cfg(target_arch = "wasm32")]
@@ -367,6 +373,9 @@ mod tests {
         )
         .unwrap();
         assert_eq!(s.effects, 0.25);
+        // A hook game's effects and music follow them; outside 52in1 nothing changes.
+        assert_eq!(super::volumes(Some(&s)), (0.25, 0.5));
+        assert_eq!(super::volumes(None), (1.0, 1.0));
         assert!(s.mic_later && s.dualsense.connected && s.dualsense.lightbar && !s.dualsense.triggers);
     }
 }

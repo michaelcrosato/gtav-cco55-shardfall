@@ -1641,12 +1641,18 @@ impl App {
                 a.play_event(e, &l, gain);
             }
             if let Some(scene) = scene {
+                // The player's 52in1 settings (`AIHubSettings`) multiply the game's own: effects
+                // for its loops (engines, sirens, beds), music for its music (a radio, a score).
+                let (hub_effects, hub_music) = crate::hub::volumes(self.hub_settings.as_ref());
                 let mut loops = pav_audio::loop_targets(scene, &l);
                 for t in &mut loops {
-                    t.gain *= scene.effects;
+                    t.gain *= scene.effects * hub_effects;
                 }
                 a.set_loops(loops);
-                a.set_music(pav_audio::music_target(scene));
+                a.set_music(pav_audio::music_target(scene).map(|mut m| {
+                    m.volume *= hub_music;
+                    m
+                }));
                 a.set_bus(scene.reverb, 0.5, scene.ducking);
                 let master = self.audio_settings.master * scene.master;
                 if (master - self.play.master).abs() > 1e-3 {
@@ -1680,6 +1686,13 @@ impl App {
             if self.round.as_ref().is_some_and(|r| r.ended()) {
                 // The round is over: the light bar and the trigger go back to the hub.
                 self.pad_fx.release();
+            }
+        } else if let Some(play) = &self.play_frame {
+            // A hook game's light bar and triggers, through 52in1 only; given back at a round's end.
+            if self.round.as_ref().is_some_and(|r| r.ended()) {
+                self.pad_fx.release();
+            } else {
+                self.pad_fx.hook_extras(&play.app.pad, self.hub_settings.as_ref());
             }
         }
         // The look layer (Look & Filters) over the scene's own settings.
