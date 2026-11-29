@@ -106,6 +106,8 @@ fn the_field_guide_and_tool_list_stay_compact() {
     // look and tree_map help. The engine update's `capture ui=` (`hud=` stays as an alias),
     // `input stick= triggers= cmd=`, `play cmd=`, `filmstrip hud=` and `ui focus=` by trimming
     // game_cmd, loot_roll, give, hero, campaign, levelmap, tree, genome and inventory help.
+    // `capture touch=` (the on-screen controller) by trimming creature_status, see, clips and
+    // anim_preview help.
     assert!(chars <= 48_000, "tools/list is {chars} chars");
     let tools = list["tools"].as_array().unwrap();
     let edit = tools.iter().find(|t| t["name"] == "asset_edit").unwrap();

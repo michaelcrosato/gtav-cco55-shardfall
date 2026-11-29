@@ -51,6 +51,7 @@ fn main() -> Result<()> {
                 keys: None,
                 view_proj: Some(demo::camera(w as f32 / h as f32)),
                 touch_gear: false,
+                touch_pad: None,
             };
             ui.render(device, queue, &mut enc, &view, (w, h), model, &host, Some(&map));
             let px = pav_render::capture::read_texture(device, queue, enc, &tex, w, h)?;

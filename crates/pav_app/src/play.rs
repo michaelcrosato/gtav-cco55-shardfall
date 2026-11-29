@@ -4,7 +4,8 @@
 //! itself as recorded commands, and keeps the saves and settings it asks for.
 //!
 //! Commands the host sends (one tick each, in `InputFrame.cmds`):
-//! - `host.platform <native|web>[ touch]` once, before anything else;
+//! - `host.platform <native|web>[ touch[ controls]]` once, before anything else (`controls`:
+//!   the touch screen has controls to play with, the on-screen controller);
 //! - `host.settings <json>` and `host.save <slot> <json>` for what was kept from last time;
 //! - `ui.focus <id>` / `ui.accept <id>` for the element under the pointer and clicks on it;
 //! - `ui.gear` for the touch screens' settings button.
@@ -81,13 +82,18 @@ impl PlayShell {
     }
 
     /// The first time a game presents itself: tell it the platform and hand it what was kept.
-    pub fn start(&mut self, touch: bool) {
+    pub fn start(&mut self, touch: bool, controls: bool) {
         if self.started {
             return;
         }
         self.started = true;
         let platform = if cfg!(target_arch = "wasm32") { "web" } else { "native" };
-        self.pending.push(format!("host.platform {platform}{}", if touch { " touch" } else { "" }));
+        let touch = match (touch, controls) {
+            (false, _) => "",
+            (true, false) => " touch",
+            (true, true) => " touch controls",
+        };
+        self.pending.push(format!("host.platform {platform}{touch}"));
         if let Some(settings) = store::read("_settings") {
             self.pending.push(format!("host.settings {settings}"));
         }

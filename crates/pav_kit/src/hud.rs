@@ -13,25 +13,46 @@ use crate::theme::{color, linear, size};
 impl Cx<'_> {
     /// The radar, vitals and crosshair (things with fixed places).
     /// The fixed corners: the minimap with the vitals under it (bottom left), the crosshair.
-    /// Returns the bottom-left stack's right edge.
-    pub fn hud_fixed(&self, hud: &Hud, tex: Option<MapTex>) -> f32 {
-        let (mw, mh) = (self.px(380.0), self.px(236.0));
-        let vitals_h = self.px(26.0);
+    /// Returns the bottom-left stack's right edge. With the on-screen controller the stack keeps
+    /// clear of the left thumb: right of its stick sideways, top left (smaller) upright, where
+    /// the top-left column then starts below it.
+    pub(crate) fn hud_fixed(&self, hud: &Hud, tex: Option<MapTex>, layout: &mut Layout) -> f32 {
+        let (mut mw, mut mh) = (self.px(380.0), self.px(236.0));
+        let mut vitals_h = self.px(26.0);
         let gap = self.px(8.0);
+        let mut left = self.safe.left();
         let mut bottom = self.safe.bottom();
+        let stacked = hud.vitals.is_some() || hud.minimap.is_some();
+        if let Some(v) = self.touch.filter(|_| stacked) {
+            if v.upright(self.screen) {
+                // At most half the screen's width, under the top-left column so far.
+                let k = (self.screen.width() * 0.5 / mw).min(1.0);
+                (mw, mh, vitals_h) = (mw * k, mh * k, vitals_h * k.max(0.7));
+                let h = mh * hud.minimap.is_some() as u8 as f32 + (vitals_h + gap) * hud.vitals.is_some() as u8 as f32;
+                bottom = layout.top_left + h;
+                layout.top_left = bottom + self.px(14.0);
+            } else {
+                left = left.max(v.left_thumb_right() + gap * 2.0);
+            }
+        }
         if let Some(v) = &hud.vitals {
-            let r = Rect::from_min_size(pos2(self.safe.left(), bottom - vitals_h), vec2(mw, vitals_h));
+            let r = Rect::from_min_size(pos2(left, bottom - vitals_h), vec2(mw, vitals_h));
             self.vitals(v, r);
             bottom -= vitals_h + gap;
         }
         if let Some(mm) = &hud.minimap {
-            let r = Rect::from_min_size(pos2(self.safe.left(), bottom - mh), vec2(mw, mh));
+            let r = Rect::from_min_size(pos2(left, bottom - mh), vec2(mw, mh));
             self.minimap(mm, r, tex);
         }
         if let Some(c) = &hud.crosshair {
             self.crosshair(c);
         }
-        if hud.vitals.is_some() || hud.minimap.is_some() { self.safe.left() + mw } else { self.safe.left() }
+        match self.touch {
+            // Upright the stack is up top: the bottom's centred lines have the width.
+            Some(v) if v.upright(self.screen) => self.safe.left(),
+            _ if stacked => left + mw,
+            _ => self.safe.left(),
+        }
     }
 
     /// Money, stars and weapon down the right column.

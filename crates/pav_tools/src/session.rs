@@ -398,6 +398,13 @@ impl Session {
     /// `pav_kit`) over the picture. The flag is false when the scene publishes no `PlayFrame`
     /// (then the picture has no UI). Headless: no perf readout, PlayStation glyphs for `Auto`.
     pub fn render_hud(&mut self, width: u32, height: u32) -> Result<(Vec<u8>, bool)> {
+        self.render_hud_touch(width, height, false)
+    }
+
+    /// [`Session::render_hud`] with, when `touch`, the on-screen controller over the UI
+    /// (`pav_kit::touch_pad`, laid out for this size as a phone's screen, one point a pixel) and
+    /// the glyphs a touch screen shows.
+    pub fn render_hud_touch(&mut self, width: u32, height: u32, touch: bool) -> Result<(Vec<u8>, bool)> {
         let frame = self.sim.frame();
         let Some(play) = frame.present.clone() else {
             return Ok((self.render(width, height)?, false));
@@ -414,10 +421,12 @@ impl Session {
             gpu.builder.add_events(&events);
         }
         let scene = gpu.build(&frame, &camera, width as f32 / height as f32, &view, focus);
+        let pad = touch.then(|| pav_kit::touch_pad::TouchPad::sized(width as f32, height as f32).view());
         let host = pav_kit::HostInfo {
-            device: pav_core::input::Device::PlayStation,
+            device: if touch { pav_core::input::Device::Touch } else { pav_core::input::Device::PlayStation },
             keys: play.app.keys.as_deref(),
             view_proj: Some(scene.camera.proj * scene.camera.view),
+            touch_pad: pad.as_ref(),
             ..Default::default()
         };
         let Gpu { headless, renderer, ui, ui_lang, .. } = gpu;

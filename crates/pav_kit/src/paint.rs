@@ -104,7 +104,8 @@ pub(crate) struct Cx<'a> {
     pub ctx: egui::Context,
     pub p: Painter,
     pub layer: LayerId,
-    /// Points per 1080p reference pixel (screen height / 1080 x the model's scale).
+    /// Points per 1080p reference pixel: screen height / 1080 (on a narrow screen, width / 610 if
+    /// smaller) x the model's scale.
     pub u: f32,
     pub screen: Rect,
     /// The screen inset by the model's safe margin on each side.
@@ -119,6 +120,8 @@ pub(crate) struct Cx<'a> {
     /// The model's subtitle size and high-contrast setting.
     pub subtitle_scale: f32,
     pub contrast: bool,
+    /// The on-screen controller over the UI (touch screens): bars and the HUD keep clear of it.
+    pub touch: Option<&'a crate::touch_pad::View>,
 }
 
 impl Cx<'_> {

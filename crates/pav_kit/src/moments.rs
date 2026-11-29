@@ -154,16 +154,18 @@ impl Cx<'_> {
         let t = ease_out(ramp(h.age, 0.0, 0.25));
         let c = self.faded(t);
         // At most two lines: the box widens before the text wraps a third time.
-        let mut wrap = self.px(560.0);
-        let mut rich = self.rich(&h.text, self.ui(size::BODY), color::TEXT, Some(wrap));
-        if rich.lines.len() > 2 {
-            wrap = self.px(780.0).min(self.safe.width() * 0.5);
-            rich = self.rich(&h.text, self.ui(size::BODY), color::TEXT, Some(wrap));
-        }
         let pad = self.px(20.0);
         let edge = self.px(6.0);
+        // Never wider than the room right of the column's edge (a narrow, upright screen).
+        let room = (self.safe.right() - layout.top_left_x - pad * 2.0 - edge).max(self.px(200.0));
+        let mut wrap = self.px(560.0).min(room);
+        let mut rich = self.rich(&h.text, self.ui(size::BODY), color::TEXT, Some(wrap));
+        if rich.lines.len() > 2 {
+            wrap = self.px(780.0).min(self.safe.width() * 0.5).max(wrap).min(room);
+            rich = self.rich(&h.text, self.ui(size::BODY), color::TEXT, Some(wrap));
+        }
         let rect = Rect::from_min_size(
-            pos2(self.safe.left(), layout.top_left),
+            pos2(layout.top_left_x, layout.top_left),
             vec2(rich.size.x + pad * 2.0 + edge, rich.size.y + pad * 1.6),
         );
         c.moved(vec2(-(1.0 - t) * self.px(30.0), 0.0), |c| {

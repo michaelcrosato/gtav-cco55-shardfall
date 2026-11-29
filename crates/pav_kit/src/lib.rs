@@ -65,6 +65,7 @@ mod paint;
 mod phone;
 mod screens;
 pub mod theme;
+pub mod touch_pad;
 mod wheel;
 
 use std::cell::RefCell;
@@ -95,11 +96,21 @@ pub struct HostInfo<'a> {
     pub view_proj: Option<glam::Mat4>,
     /// Touch screens: draw the gear button top right and report taps on it.
     pub touch_gear: bool,
+    /// Touch screens: the on-screen controller to draw over everything ([`touch_pad`]).
+    pub touch_pad: Option<&'a touch_pad::View>,
 }
 
 impl Default for HostInfo<'_> {
     fn default() -> Self {
-        Self { fps: 0.0, frame_ms: 0.0, device: Device::PlayStation, keys: None, view_proj: None, touch_gear: false }
+        Self {
+            fps: 0.0,
+            frame_ms: 0.0,
+            device: Device::PlayStation,
+            keys: None,
+            view_proj: None,
+            touch_gear: false,
+            touch_pad: None,
+        }
     }
 }
 
@@ -123,6 +134,8 @@ pub struct Ui {
     standard_keys: KeyMap,
     /// The egui layer the UI paints on (background order, under the host's windows).
     pub layer: LayerId,
+    /// What could be tapped in the last frame drawn (menu rows, phone tiles, wheel slots, tabs).
+    tappable: Vec<paint::HitArea>,
 }
 
 impl Default for Ui {
@@ -143,8 +156,10 @@ pub(crate) struct Layout {
     pub br_bottom: f32,
     /// The subtitle's bottom line; the objective sits above the subtitle.
     pub bottom_center: f32,
-    /// The top-left column (perf, help): next free top.
+    /// The top-left column (perf, help): next free top, and its left edge (right of the
+    /// on-screen controller's L buttons on a sideways touch screen).
     pub top_left: f32,
+    pub top_left_x: f32,
     /// The bottom corners as far as the centred lines (the objective, the subtitles) go: the
     /// bottom-left stack's right edge (minimap, vitals) and the bottom-right stack's left edge
     /// (vehicle card, prompts, timer, meters, the phone). The lines wrap inside the room between.
@@ -171,7 +186,14 @@ impl Ui {
             map: Default::default(),
             standard_keys: KeyMap::standard(),
             layer: LayerId::new(Order::Background, Id::new("pav_kit")),
+            tappable: Vec::new(),
         }
+    }
+
+    /// Whether the last frame drawn has something to tap at `p` (the touch pad leaves such a
+    /// finger to the UI).
+    pub fn tappable_at(&self, p: Pos2) -> bool {
+        self.tappable.iter().any(|a| a.contains(p))
     }
 
     /// Draws `model` over the whole of `ctx`'s screen and reports the pointer. `map` is the
@@ -188,10 +210,17 @@ impl Ui {
             return UiResponse::default();
         }
         let scale = if model.scale.is_finite() { model.scale.clamp(0.5, 2.0) } else { 1.0 };
-        let u = screen.height() / 1080.0 * scale;
+        // Sized by the height, as a TV's 1080 lines; a narrow screen (a phone held upright) by
+        // its width too, so a 16:9 design's pages fit across it.
+        let u = (screen.height() / 1080.0).min(screen.width() / 610.0) * scale;
         let m = model.safe_margin.clamp(0.0, 0.15);
         let inset = vec2(screen.width() * m, screen.height() * m);
-        let safe = Rect::from_min_max(screen.min + inset, screen.max - inset);
+        let mut safe = Rect::from_min_max(screen.min + inset, screen.max - inset);
+        if let Some(v) = host.touch_pad.filter(|v| v.upright(screen)) {
+            // Upright with the on-screen controller, the pad has the bottom: pages and the HUD
+            // lay out in the room above it.
+            safe.max.y = safe.max.y.min(v.top(screen) - 12.0);
+        }
         let hits = RefCell::new(Vec::new());
         let cx = Cx {
             ctx: ctx.clone(),
@@ -207,10 +236,12 @@ impl Ui {
             hits: &hits,
             subtitle_scale: if model.subtitle_scale.is_finite() { model.subtitle_scale.clamp(0.6, 2.0) } else { 1.0 },
             contrast: model.high_contrast,
+            touch: host.touch_pad,
         };
         let tex = self.map.texture(ctx, map);
         draw_frame(&cx, model, host, tex);
         let hits = hits.into_inner();
+        self.tappable = hits.iter().filter(|h| h.id != "gear").map(|h| h.area).collect();
         pointer(ctx, &hits)
     }
 }
@@ -225,6 +256,7 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
         br_bottom: safe.bottom(),
         bottom_center: safe.bottom() - cx.px(6.0),
         top_left: safe.top(),
+        top_left_x: safe.left(),
         bl_right: safe.left(),
         br_left: safe.right(),
     };
@@ -237,6 +269,22 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
     }
     if host.touch_gear {
         layout.right_y += cx.px(68.0 + 18.0);
+    }
+    if let Some(v) = host.touch_pad {
+        // The on-screen controller: Options holds the top-right corner; sideways the bottom-right
+        // stack goes left of the right thumb's buttons (upright, the safe area already ends
+        // above the pad).
+        if let Some(o) = v.buttons.iter().find(|b| b.bit == pav_core::input::pad::START) {
+            layout.right_y = layout.right_y.max(o.center.y + o.r + cx.px(12.0));
+        }
+        let gap = cx.px(16.0);
+        if !v.upright(cx.screen) {
+            let edge = v.right_thumb_left() - gap;
+            layout.br_right = layout.br_right.min(edge);
+            layout.br_left = layout.br_left.min(edge);
+            // The L buttons hold the top-left corner: the column starts right of them.
+            layout.top_left_x = layout.top_left_x.max(v.top_left_right(cx.screen) + gap);
+        }
     }
     let show_perf = model.perf && host.fps > 0.0;
     if show_perf {
@@ -259,7 +307,7 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
     // The HUD and play prompts.
     if let Some(hud) = &model.hud {
         let hc = cx.faded(hud.opacity);
-        layout.bl_right = layout.bl_right.max(hc.hud_fixed(hud, tex));
+        layout.bl_right = layout.bl_right.max(hc.hud_fixed(hud, tex, &mut layout));
         if let Some(v) = &hud.vehicle {
             hc.vehicle_card(v, &mut layout);
         }
@@ -274,6 +322,11 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
             hc.meter(m, &mut layout);
         }
         hc.hud_right(hud, &mut layout);
+    }
+    // Upright with the on-screen controller, the centred lines go above the bottom-right
+    // stack too (the screen is too narrow to share the band).
+    if host.touch_pad.is_some_and(|v| v.upright(cx.screen)) {
+        layout.bottom_center = layout.bottom_center.min(layout.br_bottom);
     }
     // The subtitle and the objective, centred, wrap inside the room the bottom corners leave.
     let room = layout.centre_room(cx);
@@ -294,9 +347,22 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
     if let (Some(p), Some(r)) = (&model.phone, phone_rect) {
         cx.phone(p, r);
     }
-    // Pages, then the moments that may sit over them.
+    // Pages, then the moments that may sit over them. Sideways with the on-screen controller a
+    // page keeps between the thumbs' buttons.
     if let Some(s) = &model.screen {
-        cx.screen(s, tex);
+        match host.touch_pad.filter(|v| !v.upright(cx.screen)) {
+            Some(v) => {
+                let gap = cx.px(16.0);
+                let mut pc = cx.clone();
+                let left = (v.top_left_right(cx.screen).max(v.left_thumb_right()) + gap).max(cx.safe.left());
+                let right = (v.right_thumb_left() - gap).min(cx.safe.right());
+                if right - left > cx.px(600.0) {
+                    pc.safe = Rect::from_x_y_ranges(left..=right, cx.safe.y_range());
+                }
+                pc.screen(s, tex);
+            }
+            None => cx.screen(s, tex),
+        }
     }
     for (i, b) in model.banners.iter().enumerate() {
         cx.banner(b, i);
@@ -315,6 +381,9 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
     }
     if host.touch_gear {
         cx.gear();
+    }
+    if let Some(v) = host.touch_pad {
+        cx.touch_pad(v);
     }
 }
 

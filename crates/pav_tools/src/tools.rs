@@ -98,6 +98,7 @@ pub static TOOLS: &[Tool] = &[
             arg("height", "integer", "default 540"),
             arg("stats", "string", "true adds render cost; only returns it without an image"),
             arg("ui", "boolean", "game UI over it (default: in a game; hud= too)"),
+            arg("touch", "boolean", "the on-screen touch controller over the UI"),
         ],
         run: t_capture,
     },
@@ -530,7 +531,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "clips",
-        help: "Motion clip library (anim/*.json): no args lists the sets; find=WORDS searches; name=SET/Clip shows a clip with its source and license; set=NAME lists a set; load=FOLDER adds a library (cmu, 100style, local). Play one with animsheet clip=.",
+        help: "Motion clip library (anim/*.json): no args lists the sets; find=WORDS searches; name=SET/Clip shows a clip, its source and license; set=NAME lists a set; load=FOLDER adds a library (cmu, 100style, local). Play: animsheet clip=.",
         args: &[
             arg("find", "string", "words to search for"),
             arg("name", "string", "SET/Clip (or Clip) to show"),
@@ -639,7 +640,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "anim_preview",
-        help: "View an animation in an isolated studio (the game resumes when it closes). clip=SET/Clip or move=NAME; play, pause, time, frame steps, speed, repeat, mirror, upper body, travel. No args: preview state; action=pose: the sampled pose.",
+        help: "View an animation in an isolated studio (the game resumes after). clip=SET/Clip or move=NAME; play, pause, time, frame steps, speed, repeat, mirror, upper body, travel. No args: preview state; action=pose: the sampled pose.",
         args: &[
             arg("clip", "string", "SET/Clip to view"),
             arg("move", "string", "procedural move to view"),
@@ -780,7 +781,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "creature_status",
-        help: "Read this session's build jobs without waiting: queued, building, ready (saved, unpublished), published (revision, diff, timings, warnings, feedback ticket), failed or superseded. No args lists recent jobs, authored assets and the preview.",
+        help: "This session's build jobs, without waiting: queued, building, ready (unpublished), published (revision, diff, timings, warnings, feedback ticket), failed or superseded. No args: recent jobs, authored assets, the preview.",
         args: &[
             arg("job", "integer", "specific job id returned by creature_edit"),
             arg("name", "string", "filter jobs by creature name"),
@@ -852,7 +853,7 @@ pub static TOOLS: &[Tool] = &[
     // ---- agent tools for building and judging content (agent_tools.rs)
     Tool {
         name: "see",
-        help: "Screenshot with numbered marks on what matters (monsters, hero, townsfolk, loot, spots, level pieces; named objects outside the game) and a legend: each mark's kind, name, rarity, life, distance, position.",
+        help: "Screenshot with numbered marks on what matters (monsters, hero, townsfolk, loot, spots, level pieces; named objects elsewhere) and a legend: kind, name, rarity, life, distance, position.",
         args: &[
             arg("width", "integer", "default 1280"),
             arg("height", "integer", "default 720"),
@@ -1347,7 +1348,7 @@ fn t_capture(s: &mut Session, a: &Args) -> Result<Output> {
     let (rgba, drawn) = if !hud {
         (s.render(w, h)?, false)
     } else if frame.present.is_some() {
-        s.render_hud(w, h)?
+        s.render_hud_touch(w, h, get_bool(a, "touch", false)?)?
     } else {
         let (rgba, drawn) = s.render_ui(w, h, Default::default())?;
         (rgba, drawn.is_some())
