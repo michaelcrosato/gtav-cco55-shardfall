@@ -9,29 +9,9 @@ use crate::theme::color;
 
 const RIM: Color32 = Color32::from_rgba_unmultiplied_const(0x08, 0x0a, 0x0d, 235);
 
-/// The legend's name for a blip kind.
-pub fn blip_name(icon: BlipIcon) -> &'static str {
-    match icon {
-        BlipIcon::Dot => "Point of interest",
-        BlipIcon::Letter(_) => "Mission",
-        BlipIcon::Waypoint => "Waypoint",
-        BlipIcon::Objective => "Objective",
-        BlipIcon::Enemy => "Enemy",
-        BlipIcon::Ally => "Ally",
-        BlipIcon::Police => "Police",
-        BlipIcon::Helicopter => "Helicopter",
-        BlipIcon::Vehicle => "Vehicle",
-        BlipIcon::Shop => "Shop",
-        BlipIcon::Gun => "Gun store",
-        BlipIcon::Garage => "Garage",
-        BlipIcon::Safehouse => "Safehouse",
-        BlipIcon::Hospital => "Hospital",
-        BlipIcon::Activity => "Activity",
-        BlipIcon::Race => "Race",
-        BlipIcon::Jump => "Stunt jump",
-        BlipIcon::Collectible => "Collectible",
-        BlipIcon::Heist => "Heist",
-    }
+/// The legend's name for a blip kind, in the player's language (`present::blip_word`).
+pub fn blip_name(icon: BlipIcon) -> String {
+    pav_core::present::blip_word(icon)
 }
 
 impl Cx<'_> {

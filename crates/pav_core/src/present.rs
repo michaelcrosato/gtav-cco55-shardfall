@@ -1293,3 +1293,75 @@ pub struct SettingsRequest {
     pub serial: u64,
     pub json: Arc<String>,
 }
+
+/// The UI kit's own words (`pav_kit`: the map's legend, toggles, the loading card), as lines of a
+/// game's book: id, English and a translator's note. A hook game adds them to its book
+/// ([`kit_lines`]) so the kit speaks the player's language with the rest of the game.
+pub const KIT_WORDS: &[(&str, &str, &str)] = &[
+    ("kit.on", "ON", "A setting switched on: a toggle's value."),
+    ("kit.off", "OFF", "A setting switched off: a toggle's value."),
+    ("kit.legend", "LEGEND", "The heading of the map's key to its markers."),
+    ("kit.tip", "TIP", "The word before a tip on the loading card."),
+    ("kit.loading", "LOADING", "The loading card's word beside its spinner."),
+    ("kit.blip.dot", "Point of interest", "A map marker's kind, in the map's legend."),
+    ("kit.blip.mission", "Mission", "A map marker's kind, in the map's legend."),
+    ("kit.blip.waypoint", "Waypoint", "A map marker's kind: the player's own mark."),
+    ("kit.blip.objective", "Objective", "A map marker's kind, in the map's legend."),
+    ("kit.blip.enemy", "Enemy", "A map marker's kind, in the map's legend."),
+    ("kit.blip.ally", "Ally", "A map marker's kind, in the map's legend."),
+    ("kit.blip.police", "Police", "A map marker's kind, in the map's legend."),
+    ("kit.blip.helicopter", "Helicopter", "A map marker's kind, in the map's legend."),
+    ("kit.blip.vehicle", "Vehicle", "A map marker's kind, in the map's legend."),
+    ("kit.blip.shop", "Shop", "A map marker's kind, in the map's legend."),
+    ("kit.blip.gun", "Gun store", "A map marker's kind, in the map's legend."),
+    ("kit.blip.garage", "Garage", "A map marker's kind: a respray garage."),
+    ("kit.blip.safehouse", "Safehouse", "A map marker's kind: where a crew member saves."),
+    ("kit.blip.hospital", "Hospital", "A map marker's kind, in the map's legend."),
+    ("kit.blip.activity", "Activity", "A map marker's kind, in the map's legend."),
+    ("kit.blip.race", "Race", "A map marker's kind, in the map's legend."),
+    ("kit.blip.jump", "Stunt jump", "A map marker's kind, in the map's legend."),
+    ("kit.blip.collectible", "Collectible", "A map marker's kind, in the map's legend."),
+    ("kit.blip.heist", "Heist", "A map marker's kind, in the map's legend."),
+];
+
+/// Adds the UI kit's words ([`KIT_WORDS`]) to a game's line book.
+pub fn kit_lines(book: &mut crate::lines::Book) {
+    for (id, english, note) in KIT_WORDS {
+        book.add(*id, *english, Some(note));
+    }
+    for id in ["kit.on", "kit.off"] {
+        book.max.entry(id.into()).or_insert(5);
+    }
+}
+
+/// One of the kit's words in the player's language, in reading order: the game's book when it
+/// has the line, else the English.
+pub fn kit_word(id: &str) -> String {
+    let english = KIT_WORDS.iter().find(|w| w.0 == id).map_or(id, |w| w.1);
+    crate::lines::or_original_logical(id, english)
+}
+
+/// The map legend's word for a kind of marker (`kit.blip.*`).
+pub fn blip_word(icon: BlipIcon) -> String {
+    kit_word(match icon {
+        BlipIcon::Dot => "kit.blip.dot",
+        BlipIcon::Letter(_) => "kit.blip.mission",
+        BlipIcon::Waypoint => "kit.blip.waypoint",
+        BlipIcon::Objective => "kit.blip.objective",
+        BlipIcon::Enemy => "kit.blip.enemy",
+        BlipIcon::Ally => "kit.blip.ally",
+        BlipIcon::Police => "kit.blip.police",
+        BlipIcon::Helicopter => "kit.blip.helicopter",
+        BlipIcon::Vehicle => "kit.blip.vehicle",
+        BlipIcon::Shop => "kit.blip.shop",
+        BlipIcon::Gun => "kit.blip.gun",
+        BlipIcon::Garage => "kit.blip.garage",
+        BlipIcon::Safehouse => "kit.blip.safehouse",
+        BlipIcon::Hospital => "kit.blip.hospital",
+        BlipIcon::Activity => "kit.blip.activity",
+        BlipIcon::Race => "kit.blip.race",
+        BlipIcon::Jump => "kit.blip.jump",
+        BlipIcon::Collectible => "kit.blip.collectible",
+        BlipIcon::Heist => "kit.blip.heist",
+    })
+}

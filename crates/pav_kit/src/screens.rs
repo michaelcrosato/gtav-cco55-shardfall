@@ -217,7 +217,7 @@ impl Cx<'_> {
             } else {
                 self.px(56.0)
             };
-            let label = c.fit(&item.label.to_uppercase(), &font, r.width() - pad * 2.0 - room);
+            let (label, font) = c.fit_shrink(&item.label.to_uppercase(), &font, r.width() - pad * 2.0 - room);
             if centered && !has_value {
                 c.text(r.center(), Align2::CENTER_CENTER, label, font, fg, Fx::None);
             } else {
@@ -257,7 +257,7 @@ impl Cx<'_> {
                 self.text(
                     pos2(track.left() - self.px(16.0), right.y),
                     Align2::RIGHT_CENTER,
-                    if *on { "ON" } else { "OFF" },
+                    pav_core::present::kit_word(if *on { "kit.on" } else { "kit.off" }),
                     font,
                     fg,
                     Fx::None,
@@ -359,11 +359,11 @@ impl Cx<'_> {
                     tx = ir.right() + self.px(20.0);
                 }
                 let title_font = self.display(size::HEADING);
-                let title = c.fit(&card.title.to_uppercase(), &title_font, r.right() - pad - tx);
+                let (title, title_font) = c.fit_shrink(&card.title.to_uppercase(), &title_font, r.right() - pad - tx);
                 let tr = c.text(pos2(tx, band.top() + self.px(40.0)), Align2::LEFT_TOP, title, title_font, fg, Fx::None);
                 if let Some(sub) = &card.subtitle {
                     let sf = self.bold(size::BODY);
-                    let st = c.fit(&sub.to_uppercase(), &sf, r.right() - pad - tx);
+                    let (st, sf) = c.fit_shrink(&sub.to_uppercase(), &sf, r.right() - pad - tx);
                     c.text(
                         pos2(tx, tr.bottom() + self.px(14.0)),
                         Align2::LEFT_TOP,
@@ -413,7 +413,7 @@ impl Cx<'_> {
             for b in &mv.blips {
                 let key = std::mem::discriminant(&b.icon);
                 if !kinds.iter().any(|(k, _, _)| std::mem::discriminant(k) == key) {
-                    kinds.push((b.icon, linear(b.color), crate::blips::blip_name(b.icon).to_string()));
+                    kinds.push((b.icon, linear(b.color), crate::blips::blip_name(b.icon)));
                 }
             }
             let w = self.px(400.0);
@@ -427,7 +427,7 @@ impl Cx<'_> {
             self.text(
                 pos2(rect.left() + pad, rect.top() + pad),
                 Align2::LEFT_TOP,
-                "LEGEND",
+                pav_core::present::kit_word("kit.legend"),
                 title_font,
                 color::TEXT_DIM,
                 Fx::None,
@@ -506,7 +506,8 @@ impl Cx<'_> {
         let tip_w = self.px(980.0).min(self.safe.width() * 0.7);
         let pad = self.px(24.0);
         // The word before the tip ("TIP" unless the card names another; none when empty).
-        let label = l.tag.as_deref().unwrap_or("TIP");
+        let tip_word = pav_core::present::kit_word("kit.tip");
+        let label = l.tag.as_deref().unwrap_or(&tip_word);
         let tag_w = if label.is_empty() { 0.0 } else { self.px(80.0) };
         let tip = (!l.tip.is_empty()).then(|| self.rich(&l.tip, self.ui(30.0), color::TEXT, Some(tip_w - pad * 2.0 - tag_w)));
         let tip_h = tip.as_ref().map_or(0.0, |t| t.size.y + pad * 1.7);
@@ -545,7 +546,7 @@ impl Cx<'_> {
         self.text(
             pos2(c.x - self.px(40.0), c.y),
             Align2::RIGHT_CENTER,
-            "LOADING",
+            pav_core::present::kit_word("kit.loading"),
             self.bold(size::BODY),
             color::TEXT_DIM,
             Fx::None,
