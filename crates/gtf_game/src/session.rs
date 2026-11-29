@@ -3,9 +3,10 @@
 //!
 //! - **Parallel and ghost**, `freeway/round/<mode>/<seat>`: "Earn the most cash before time runs
 //!   out". Every copy starts the same (the round's seed picks the start), the seat picks the crook
-//!   (Dez, Mack, Roxy, Dez) and a fast car waits beside them. The score is the cash the round
-//!   earned (stunt jumps, hold-ups, races, street jobs; a stay in hospital costs), with up to six
-//!   stats the game already keeps. Ghost: the others are drawn as the crook or the car they are in.
+//!   (Dez, Mack, Roxy, Dez; no switching) and a fast car waits beside them. Pockets start empty,
+//!   and the score is the cash in them (stunt jumps, hold-ups, races, street jobs; a stay in
+//!   hospital or a respray costs), with up to six stats the game already keeps. Ghost: the others
+//!   are drawn as the crook or the car they are in.
 //! - **Moments**, `freeway/moment/<id>`: a short mission (`content/freeway/missions/mo_*.toml`)
 //!   opened straight into; won when it passes, lost when it fails or at time-up undecided.
 //!
@@ -213,6 +214,11 @@ fn jumps(g: &Freeway) -> usize {
 /// at golden hour. Returns the session.
 pub fn start_round(g: &mut Freeway, sim: &mut Sim, scene: &str, seat: u32) -> Session {
     g.load_member(seat_member(seat));
+    // The seat's crook plays the whole round: each crook has a wallet of their own, so a switch
+    // would bring another's cash in as if earned.
+    g.crew.unlocked = false;
+    // Everyone starts with empty pockets: the cash on the HUD is the round's score.
+    g.money = 0;
     g.dress_player(sim);
     let start = start_for(sim.state.seed);
     if let Some(pid) = sim.state.player {

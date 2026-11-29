@@ -855,7 +855,7 @@ impl Freeway {
     /// heat and the police gone.
     pub(crate) fn respawn(&mut self, sim: &mut Sim, city: &pav_world::City) {
         let (place, fee) = match self.fate {
-            Fate::Wasted { .. } => ("hospital", fate::WASTED_FEE),
+            Fate::Wasted { .. } => ("hospital", fate::hospital_bill(self.money)),
             Fate::Busted { .. } => ("police", fate::busted_fee(self.money)),
             Fate::Alive => return,
         };

@@ -55,6 +55,11 @@ pub fn busted_fee(money: i64) -> i64 {
     (money / 10).clamp(0, 500)
 }
 
+/// The hospital's bill: $250, or what the player has if less (never into debt).
+pub fn hospital_bill(money: i64) -> i64 {
+    WASTED_FEE.min(money.max(0))
+}
+
 /// What an explosion did: (who, damage, direction to push them), and whether it was the
 /// player's vehicle (the player dies).
 #[derive(Clone, Debug, Default)]
@@ -113,6 +118,9 @@ mod tests {
         assert_eq!(busted_fee(12_480), 500);
         assert_eq!(busted_fee(1_200), 120);
         assert_eq!(busted_fee(-5), 0);
+        assert_eq!(hospital_bill(12_480), 250);
+        assert_eq!(hospital_bill(120), 120);
+        assert_eq!(hospital_bill(-5), 0);
         assert!(Fate::Alive.alive() && !Fate::Wasted { t: 0.0 }.alive());
     }
 }

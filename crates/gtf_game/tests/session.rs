@@ -41,6 +41,8 @@ fn a_parallel_round_starts_in_a_car_and_scores_the_cash_it_earns() {
     assert_eq!(v.stats.len(), 6);
     let g = game(&s);
     assert_eq!(g.crew.current, 1, "seat 1 plays Mack");
+    assert_eq!(g.money, 0, "empty pockets: the HUD's cash is the score");
+    assert!(!g.crew.unlocked, "the seat's crook for the whole round");
     let session = g.session.as_ref().unwrap();
     assert!(matches!(session.scene(), Some(RoundScene::Round { seat: 1, .. })));
     let car = session.start_car.expect("a car beside the player");

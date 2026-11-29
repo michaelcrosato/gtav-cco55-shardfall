@@ -1939,9 +1939,11 @@ impl Game for Freeway {
         if page.plays() {
             let t = self.fate.since();
             let banner = match self.fate {
-                fate::Fate::Wasted { .. } => {
-                    Some((BannerKind::Wasted, tr!("hud.wasted.title"), tr!("hud.wasted.bill", amount = fate::WASTED_FEE)))
-                }
+                fate::Fate::Wasted { .. } => Some((
+                    BannerKind::Wasted,
+                    tr!("hud.wasted.title"),
+                    tr!("hud.wasted.bill", amount = fate::hospital_bill(self.money)),
+                )),
                 fate::Fate::Busted { .. } => Some((
                     BannerKind::Busted,
                     tr!("hud.busted.title"),
