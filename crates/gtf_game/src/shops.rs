@@ -557,6 +557,12 @@ impl Freeway {
 /// The book's lines made from `content/freeway/shops.toml`: the shops' names
 /// (`shop.<gun|mods|store>.name`) and the snacks (`shop.store.item.<i>`); the guns are the
 /// weapons' own names. See `crate::lines`.
+/// Paloma Customs' name as the book has it (`shop.mods.name`): the respray's notes, the phone.
+pub fn garage_name() -> crate::lines::Text {
+    let en = def().map(|d| d.mods.name.clone()).unwrap_or_else(|_| "Paloma Customs".into());
+    crate::lines::Text::data("shop.mods.name", en)
+}
+
 pub fn add_lines(b: &mut pav_core::lines::Book) {
     let Ok(d) = def() else { return };
     let shop = Some("A shop's name: a parody brand.");

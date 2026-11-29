@@ -724,7 +724,9 @@ impl Freeway {
         // (The logo takes the top-left corner, where the FPS readout sits.)
         ui.perf = false;
         if !self.attract.ready {
-            ui.overlay.fade = 1.0;
+            // The card is the black (its own backdrop hides the world): a fade drawn over it
+            // would hide the caption too.
+            ui.overlay.fade = 0.0;
             ui.banners.clear();
             ui.screen = Some(Screen {
                 id: "attract/cut".into(),

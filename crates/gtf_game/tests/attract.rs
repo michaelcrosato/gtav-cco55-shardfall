@@ -52,7 +52,16 @@ fn any_input_leaves_for_the_title_at_once_and_does_nothing_else() {
     let mut s = sim("freeway/attract", 1);
     assert_eq!(game(&s).front.page, Page::Attract);
     let money = game(&s).money;
-    idle(&mut s, 4.0);
+    // The cut's caption card shows (over its own black, not under a fade).
+    idle(&mut s, 0.2);
+    let p = (*s.frame().present.unwrap()).clone();
+    let card = p.ui.screen.expect("the caption card");
+    assert_eq!(card.id, "attract/cut");
+    assert!(
+        matches!(card.body, pav_core::present::ScreenBody::Title(ref t) if t.caption.as_ref().is_some_and(|c| !c.is_empty()))
+    );
+    assert!(p.ui.overlay.fade < 0.01, "nothing over the card");
+    idle(&mut s, 3.8);
     assert!(game(&s).attract.ready, "the first vignette is set up after the cut");
     assert_ne!(game(&s).attract_vignette(), None);
     // ✕: back to the title on this very tick, and not on into the menu.

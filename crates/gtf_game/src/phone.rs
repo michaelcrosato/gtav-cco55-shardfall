@@ -156,15 +156,20 @@ impl Freeway {
     /// The contacts: the other protagonists, then the people missions come from.
     fn contacts(&self) -> Vec<(String, String)> {
         let mut v: Vec<(String, String)> = Vec::new();
+        // (Never the crook holding the phone, though their own missions name them.)
+        let mut me = None;
         if let Ok(d) = crate::protagonists::def() {
             for (i, p) in d.protagonist.iter().enumerate() {
                 if i != self.crew.current {
                     v.push((p.key.clone(), p.name.clone()));
+                } else {
+                    me = Some(p.key.clone());
                 }
             }
         }
         for d in crate::missions::all() {
             if let Some(c) = &d.contact
+                && me.as_deref() != Some(c.as_str())
                 && !v.iter().any(|x| &x.0 == c)
             {
                 // (The name the mission's subtitles give them.)
@@ -173,7 +178,7 @@ impl Freeway {
                 v.push((c.clone(), name));
             }
         }
-        v.push(("customs".into(), "Paloma Customs".into()));
+        v.push(("customs".into(), crate::shops::garage_name().show()));
         v
     }
 

@@ -98,7 +98,9 @@ impl Default for Settings {
             dynamic_res: true,
             vsync: true,
             brightness: 1.0,
-            fps: true,
+            // Off until asked for (HUD → the frame-rate readout): 52in1's covers and sessions show
+            // the game alone (PROGRESS.md, Decisions, 2026-11-29).
+            fps: false,
             hud_scale: 1.0,
             safe_area: 0.05,
             aim_assist: 1.0,
@@ -345,8 +347,9 @@ mod tests {
         assert!(s.adjust("master", 1));
         assert!(!s.adjust("master", 1), "clamped at the top: no change");
         assert_eq!(s.master, 1.0);
+        assert!(!s.fps, "the readout is off until asked for");
         assert!(s.adjust("fps", 0));
-        assert!(!s.fps);
+        assert!(s.fps);
         assert!(s.adjust("glyphs", -1));
         assert_eq!(s.glyphs, GlyphStyle::Keyboard, "choices wrap");
         assert_eq!(s.quality, Quality::Auto, "the host picks unless the player does");

@@ -769,12 +769,11 @@ impl Freeway {
                 self.police.stand_down();
                 self.resprays += 1;
                 events.push(SimEvent::Sound { cue: "ui.cash".into(), pos: None, gain: 1.0, pitch: 1.0 });
-                // (The garage's name, as it is.)
                 let done = Text::line("note.respray.done", &[("fee", fate::RESPRAY_FEE.into())]);
-                self.note("garage", Text::raw("Paloma Customs"), done);
+                self.note("garage", crate::shops::garage_name(), done);
             } else if !self.told_price {
                 let price = Text::line("note.respray.price", &[("fee", fate::RESPRAY_FEE.into())]);
-                self.note("garage", Text::raw("Paloma Customs"), price);
+                self.note("garage", crate::shops::garage_name(), price);
                 self.told_price = true;
             }
         } else if self.told_price && self.drive.vehicle().is_none() {
