@@ -130,12 +130,14 @@ All of these run on SwiftShader (headless Chromium) on a machine without a GPU.
 - **The checker**, `node CHECKOUT/lib/hub/catalogue-check.mjs target/hub/package`.
 
 ## The package
-`scripts/gtf-hub-package.sh --model NAME --effort LEVEL [--hub-checkout DIR] [--no-covers]` builds
-the page into `target/hub/package/games/Grand-Theft-Freeway-BX.html`, takes the three covers with
-`scripts/gtf-hub-covers.mjs` into `covers/grand-theft-freeway-bx/` (1920 × 1440 baseline JPEGs at
-quality 90, from a 960 × 720 window at scale 2: `0.jpg` the title screen over the city, `1.jpg`
-and `2.jpg` two moments being played), runs the hub's checker on the folder and zips it as
-`target/hub/Grand-Theft-Freeway-BX-package.zip`. Look at every cover before handing it in.
+`scripts/gtf-hub-package.sh --model NAME --effort LEVEL [--hub-checkout DIR]` builds the page into
+`target/hub/package/games/Grand-Theft-Freeway-BX.html`, takes the three covers with
+`scripts/gtf-hub-covers.sh` into `covers/grand-theft-freeway-bx/`, runs the hub's checker on the
+folder and zips it as `target/hub/Grand-Theft-Freeway-BX-package.zip`. The covers are 1920 × 1440
+baseline JPEGs at quality 90 that the game takes of itself (`gtf capture`, the page's own game and
+renderer), the moments' bots at the wheel, so every run gives the same frames: `0.jpg` the title
+screen over the city, `1.jpg` the Freeway Gap jump in the air over the harbor road, `2.jpg` the
+Pretzel sprint under Route 404. Look at every cover before handing it in.
 
 The package is handed over, not committed. Bringing it onto the wall is the owner's step, in a
 52in1 session:
