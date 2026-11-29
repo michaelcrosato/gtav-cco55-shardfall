@@ -297,22 +297,39 @@ impl Cx<'_> {
             let mut x = 0.0;
             let mut run = String::new();
             let mut run_color = base;
+            let rtl = pav_core::lines::rtl();
+            let mut run_rtl = false;
             let flush = |run: &mut String, color: Color32, x: &mut f32, items: &mut Vec<RichItem>| {
                 if !run.is_empty() {
-                    let galley = self.galley(std::mem::take(run), font.clone(), color);
+                    let text = std::mem::take(run);
+                    // Right to left: a run's trailing spaces are the gap before the next run
+                    // (which the mirroring below puts on its left), not part of its galley.
+                    let (shown, advance) = if rtl && text.ends_with(char::is_whitespace) {
+                        let full = self.text_width(&text, &font);
+                        (text.trim_end().to_string(), Some(full))
+                    } else {
+                        (text, None)
+                    };
+                    let galley = self.galley(shown, font.clone(), color);
                     let w = galley.size().x;
                     items.push(RichItem::Text { galley, x: *x, color });
-                    *x += w;
+                    *x += advance.unwrap_or(w);
                 }
             };
             let n = line.len();
             for (i, a) in line.into_iter().enumerate() {
                 match a {
                     Atom::Word { text, color, .. } => {
-                        if *color != run_color {
+                        // In a right-to-left language a run keeps to one script: words with its
+                        // letters are drawn from the face's twin, the rest (a Latin name, a
+                        // number) from the face, each as wide as it was measured, so a line never
+                        // outgrows its wrap.
+                        let word_rtl = rtl && crate::theme::has_rtl_letters(text);
+                        if *color != run_color || (word_rtl != run_rtl && !run.is_empty()) {
                             flush(&mut run, run_color, &mut x, &mut items);
                             run_color = *color;
                         }
+                        run_rtl = word_rtl;
                         // The line's last word loses its trailing spaces.
                         run.push_str(if i + 1 == n { text.trim_end() } else { text });
                     }

@@ -61,8 +61,12 @@ pub(crate) fn rtl_family(font: &egui::FontId, text: &str) -> Option<egui::FontId
     if ![FAMILY_DISPLAY, FAMILY_UI, FAMILY_UI_BOLD].contains(&name.as_ref()) {
         return None;
     }
-    let rtl_letter = |c: char| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF);
-    text.chars().any(rtl_letter).then(|| egui::FontId::new(font.size, FontFamily::Name(format!("{name}-rtl").into())))
+    has_rtl_letters(text).then(|| egui::FontId::new(font.size, FontFamily::Name(format!("{name}-rtl").into())))
+}
+
+/// The text has right-to-left letters (Hebrew, Arabic and their presentation forms).
+pub(crate) fn has_rtl_letters(text: &str) -> bool {
+    text.chars().any(|c| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF))
 }
 
 /// Installs the kit's fonts into `ctx`, keeping the fonts it has (takes effect next pass).
