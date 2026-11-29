@@ -1,5 +1,5 @@
 {
-  "_about": "52in1's catalogue and session tags for Grand Theft Freeway-BX (AI Hub Catalogue v1 and Session Protocol v1, docs/gtf/HUB.md). scripts/build-gtf-hub.sh hands this file to scripts/pack_single_html.py --hub, which writes the tags into the page's <head>; hub:model and hub:effort come from its --model and --effort, given when the package is made, never written here. moments must match gtf_game's moments (crates/gtf_game/tests/session.rs checks).",
+  "_about": "52in1's catalogue and session tags for Grand Theft Freeway-BX (AI Hub Catalogue v1 and Session Protocol v1, docs/gtf/HUB.md). scripts/build-gtf-web.sh --hub hands this file to scripts/pack_single_html.py, which writes the tags into the page's <head>; hub:model and hub:effort come from --model and --effort, given when the package is made (scripts/gtf-hub-package.sh), never written here. moments must match gtf_game's moments (crates/gtf_game/tests/session.rs checks).",
   "name": "Grand Theft Freeway-BX",
   "tagline": "Three crooks, one freeway, one perfect job",
   "description": "An open-world crime caper in Paloma Bay: steal any car, outrun five stars of police, switch between three crooks and pull the Freeway Job.",
