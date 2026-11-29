@@ -29,6 +29,15 @@ pub const FAMILY_UI_BOLD: &str = "pav_ui_bold";
 /// ```
 pub fn add_fonts(defs: &mut FontDefinitions) {
     let fallbacks = defs.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    // Each face also has a right-to-left twin (`<family>-rtl`, `rtl_family`): in a right-to-left
+    // language its own font (first in the set its fonts were installed with) goes before the
+    // kit's Latin face there. A line drawn from two fonts is split into runs that egui puts left
+    // to right, which turns its numbers round ("3:00" as "00:3"); lines with right-to-left
+    // letters are drawn from the twin, while Latin text (the logo, names) keeps the kit's face.
+    let lead = match fallbacks.first() {
+        Some(f) if pav_core::lines::rtl() => vec![f.clone()],
+        _ => Vec::new(),
+    };
     for (key, bytes, family) in [
         ("pav-anton", DISPLAY_TTF, FAMILY_DISPLAY),
         ("pav-barlow-sc-semibold", UI_TTF, FAMILY_UI),
@@ -38,7 +47,22 @@ pub fn add_fonts(defs: &mut FontDefinitions) {
         let mut list = vec![key.to_string()];
         list.extend(fallbacks.iter().filter(|f| f.as_str() != key).cloned());
         defs.families.insert(FontFamily::Name(family.into()), list);
+        let mut twin = lead.clone();
+        twin.push(key.to_string());
+        twin.extend(fallbacks.iter().filter(|f| f.as_str() != key && !lead.contains(f)).cloned());
+        defs.families.insert(FontFamily::Name(format!("{family}-rtl").into()), twin);
     }
+}
+
+/// The right-to-left twin of one of the kit's faces (`add_fonts`), for text with right-to-left
+/// letters in a right-to-left language; any other font as it is.
+pub(crate) fn rtl_family(font: &egui::FontId, text: &str) -> Option<egui::FontId> {
+    let FontFamily::Name(name) = &font.family else { return None };
+    if ![FAMILY_DISPLAY, FAMILY_UI, FAMILY_UI_BOLD].contains(&name.as_ref()) {
+        return None;
+    }
+    let rtl_letter = |c: char| matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF);
+    text.chars().any(rtl_letter).then(|| egui::FontId::new(font.size, FontFamily::Name(format!("{name}-rtl").into())))
 }
 
 /// Installs the kit's fonts into `ctx`, keeping the fonts it has (takes effect next pass).

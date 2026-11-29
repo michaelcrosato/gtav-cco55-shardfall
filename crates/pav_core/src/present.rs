@@ -1303,6 +1303,7 @@ pub const KIT_WORDS: &[(&str, &str, &str)] = &[
     ("kit.legend", "LEGEND", "The heading of the map's key to its markers."),
     ("kit.tip", "TIP", "The word before a tip on the loading card."),
     ("kit.loading", "LOADING", "The loading card's word beside its spinner."),
+    ("kit.cash", "CASH", "The results card's label for the money a mission paid."),
     ("kit.blip.dot", "Point of interest", "A map marker's kind, in the map's legend."),
     ("kit.blip.mission", "Mission", "A map marker's kind, in the map's legend."),
     ("kit.blip.waypoint", "Waypoint", "A map marker's kind: the player's own mark."),

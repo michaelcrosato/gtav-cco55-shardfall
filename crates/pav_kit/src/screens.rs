@@ -689,7 +689,7 @@ impl Cx<'_> {
             let label = self.text(
                 pos2(cx, y + self.px(6.0)),
                 Align2::CENTER_TOP,
-                "CASH",
+                pav_core::present::kit_word("kit.cash"),
                 self.bold(size::LABEL),
                 color::TEXT_DIM,
                 Fx::Shadow,

@@ -249,7 +249,17 @@ impl Cx<'_> {
                         let word_end = rest.find(char::is_whitespace).unwrap_or(rest.len());
                         let end = rest[word_end..].find(|c: char| !c.is_whitespace()).map_or(rest.len(), |i| word_end + i);
                         let word = &rest[..end];
-                        atoms.push(Atom::Word { text: word, color, w: self.text_width(word, &font) });
+                        let w = self.text_width(word, &font);
+                        if wrap.is_some_and(|max| w > max) {
+                            // Wider than a line: a language written without spaces (Chinese,
+                            // Japanese, Thai), or one very long word. It breaks between letters.
+                            for (i, ch) in word.char_indices() {
+                                let piece = &word[i..i + ch.len_utf8()];
+                                atoms.push(Atom::Word { text: piece, color, w: self.text_width(piece, &font) });
+                            }
+                        } else {
+                            atoms.push(Atom::Word { text: word, color, w });
+                        }
                         rest = &rest[end..];
                     }
                 }

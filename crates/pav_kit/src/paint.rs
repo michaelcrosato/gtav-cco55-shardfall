@@ -420,8 +420,13 @@ impl Cx<'_> {
     /// (`lines::for_rtl_shaper`: a run that starts with a left-to-right letter is left alone).
     pub fn galley(&self, text: impl Into<String>, font: FontId, color: Color32) -> Arc<Galley> {
         let text = text.into();
-        let text = if pav_core::lines::rtl() { pav_core::lines::for_rtl_shaper(&text) } else { text };
-        self.p.layout_no_wrap(text, font, color)
+        if !pav_core::lines::rtl() {
+            return self.p.layout_no_wrap(text, font, color);
+        }
+        // Right to left: a run with right-to-left letters is drawn from the face's twin (its
+        // script's font first: `theme::rtl_family`), readied for egui's shaper.
+        let font = crate::theme::rtl_family(&font, &text).unwrap_or(font);
+        self.p.layout_no_wrap(pav_core::lines::for_rtl_shaper(&text), font, color)
     }
 
     pub fn text_width(&self, text: &str, font: &FontId) -> f32 {
