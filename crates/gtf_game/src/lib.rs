@@ -31,6 +31,7 @@ pub mod content;
 pub mod cover;
 pub mod daytime;
 pub mod drive;
+pub mod dualsense;
 pub mod enemies;
 pub mod fate;
 pub mod frontend;
@@ -511,6 +512,10 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
             game.skip_intro(sim);
         }
         None => {}
+    }
+    if round.is_some() {
+        // (The cover script and the browser checks wait for this line.)
+        log::info!("round: playing {}", game.mode);
     }
     // `freeway/attract`: the loop at once (any input leaves it for the title).
     if game.mode == "attract" {
@@ -2094,6 +2099,7 @@ impl Game for Freeway {
                 mouse_look: !menu && !self.wheel_open() && !self.radio_wheel_open(),
                 // (Until the player changes a setting the host keeps its own: phones and tablets
                 // start at Medium with dynamic resolution.)
+                pad: self.pad_extras(menu),
                 display: (self.settings_serial > 0).then_some(pav_core::present::DisplayRequest {
                     serial: self.settings_serial,
                     fullscreen: self.settings.fullscreen,

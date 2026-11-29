@@ -45,6 +45,9 @@ fn a_parallel_round_starts_in_a_car_and_scores_the_cash_it_earns() {
     assert!(matches!(session.scene(), Some(RoundScene::Round { seat: 1, .. })));
     let car = session.start_car.expect("a car beside the player");
     assert!(s.state.entities.get(car).is_some());
+    // The round offers the activities that pay (hold-ups, the race), not the story.
+    let jobs: Vec<String> = g.open_missions().into_iter().map(|(k, _)| k).collect();
+    assert!(jobs.len() >= 3 && jobs.iter().all(|k| k.starts_with("act_")), "a round's jobs: {jobs:?}");
     // Cash in: the score follows it.
     s.step(&InputFrame { cmds: vec!["cash 750".into()], ..Default::default() });
     let v = s.play_round().unwrap();
