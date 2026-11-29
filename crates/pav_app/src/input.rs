@@ -351,6 +351,8 @@ pub struct Input {
     pub game: bool,
     /// Controller buttons held at the last poll (press edges).
     prev_pad: u32,
+    /// Create and Options still held from 52in1's pair (`hub_pair_mask`).
+    pair_mask: u32,
     /// The pad's family, from its name when it connected.
     pad_family: pav_core::input::Device,
     /// Mouse movement (pixels), wheel notches and any device activity since the last
@@ -581,6 +583,7 @@ impl Input {
             bindings: Bindings::default(),
             game: false,
             prev_pad: 0,
+            pair_mask: 0,
             pad_family: pav_core::input::Device::Gamepad,
             mouse_delta: Vec2::ZERO,
             wheel: 0.0,
@@ -762,9 +765,7 @@ impl Input {
                     held_bits |= bit;
                 }
             }
-            if hub_pair {
-                held_bits &= !(pb::START | pb::SELECT);
-            }
+            held_bits = hub_pair_mask(held_bits, &mut self.pair_mask);
             pad.state = pav_core::input::PadState {
                 held: held_bits | tapped,
                 pressed: tapped | (held_bits & !self.prev_pad),
@@ -798,7 +799,7 @@ impl Input {
             pad.cross_held = is(PadButton::Cross);
             pad.square_held = is(PadButton::Square);
             pad.triangle_held = is(PadButton::Triangle);
-            pad.back_held = is(PadButton::Create) && !hub_pair;
+            pad.back_held = is(PadButton::Create) && self.pair_mask == 0;
             if pad.left.length() > 0.3 || pad.right.length() > 0.3 || held != 0 || pad.state.held != 0 {
                 pad.any_activity = true;
             }
@@ -949,9 +950,41 @@ impl Input {
     }
 }
 
+/// Create and Options held together open 52in1's bar (AI Hub Catalogue v1, *The DualSense*):
+/// the pair means nothing to the game, and neither button counts again until it is let go, or
+/// lifting Create first would press Options (the pause menu). `mask` keeps the pair's buttons
+/// still held between polls. Returns `held` without them.
+fn hub_pair_mask(held: u32, mask: &mut u32) -> u32 {
+    use pav_core::input::pad as pb;
+    let pair = pb::START | pb::SELECT;
+    if held & pair == pair {
+        *mask = pair;
+    } else {
+        *mask &= held;
+    }
+    held & !*mask
+}
+
 #[cfg(test)]
 mod pad_script_tests {
     use super::*;
+
+    #[test]
+    fn the_hubs_button_pair_presses_nothing_until_let_go() {
+        use pav_core::input::pad as pb;
+        let mut mask = 0;
+        // Options alone is the pause menu's.
+        assert_eq!(hub_pair_mask(pb::START, &mut mask), pb::START);
+        assert_eq!(hub_pair_mask(0, &mut mask), 0);
+        // Create, then Options with it: 52in1's bar; the rest of the pad still counts.
+        assert_eq!(hub_pair_mask(pb::SELECT, &mut mask), pb::SELECT);
+        assert_eq!(hub_pair_mask(pb::SELECT | pb::START | pb::SOUTH, &mut mask), pb::SOUTH);
+        // Create lifted first: Options, still held, is no new press...
+        assert_eq!(hub_pair_mask(pb::START, &mut mask), 0);
+        // ...until it is let go and pressed again.
+        assert_eq!(hub_pair_mask(0, &mut mask), 0);
+        assert_eq!(hub_pair_mask(pb::START, &mut mask), pb::START);
+    }
 
     #[test]
     fn pad_scripts_parse_and_play() {
