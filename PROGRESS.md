@@ -29,9 +29,8 @@ resumed or compacted session reads first.
 - **Open issues** (below): the page ships without `wasm-opt` (binaryen 108); the old list
   (junction boxes, chaotic bot chases, the death camera by walls, no heat haze, opaque canopies).
 - **Branch / PR:** session 6 is in `main` as one squashed commit (PR #3, merged at the owner's
-  word on 2026-11-29). Its 78 commits, whose hashes this file and the docs cite, stay on the
-  branch `claude/upbeat-ramanujan-w80k8n` and on PR #3 (Decisions). The next session starts
-  from `main`.
+  word on 2026-11-29). Its 78 commits, whose hashes this file and the docs cite, stay on PR #3
+  (`git fetch origin pull/3/head`; Decisions). The next session starts from `main`.
 
 ## Milestones (PLAN.md §9 has the full task lists and acceptance criteria)
 - [x] **M0 Bootstrap** — engine vendored; baseline tests; E1 registry, `pav_tools::cli`, `pav_app`
@@ -1053,9 +1052,9 @@ whole at that commit and the page held against each:
   commit.** PRs #1 and #2 went in by merge commits, but the repository no longer allows them. A
   rebase merge would replay the branch without its merge commit `d74f25e` (the engine update)
   and the 24 conflicts resolved in it; a squash puts the branch's tree into `main` exactly. The
-  branch's 78 commits keep their hashes on `claude/upbeat-ramanujan-w80k8n`, kept for them, and
-  on PR #3 (`git fetch origin pull/3/head`): the hashes this file and the docs cite for session
-  6, and the `engine:` commits for the offer upstream, are found there. `main` gains one copy of
+  branch's 78 commits keep their hashes on PR #3 (`git fetch origin pull/3/head`; GitHub deletes
+  a merged branch here, as the repository is set to): the hashes this file and the docs cite for
+  session 6, and the `engine:` commits for the offer upstream, are found there. `main` gains one copy of
   `dist/GrandTheftFreeway-BX.html` (the final one), not three. The owner cleared the goal
   (`/goal clear`) before asking, so its stop check no longer runs; the PR's check-ins are
   cancelled.
@@ -1428,3 +1427,5 @@ whole at that commit and the page held against each:
     branch to be merged. PR #3 was marked ready; GitHub refused a merge commit (the repository
     no longer allows them), so it went in squashed. The old branch `claude/keen-cerf-g5vksy`
     (PRs #1 and #2, all in `main`) could not be deleted: this session's git access refused it.
+    GitHub deleted the merged branch itself, as the repository is set to, so these notes were
+    corrected in a second, one-commit PR.
