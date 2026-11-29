@@ -22,7 +22,7 @@ builds the game for the browser and packs one self-contained page (`scripts/pack
 - `hub:model` and `hub:effort` from the command line: the model that wrote the build and the
   effort it ran at, as its maker names them, never written into the repository;
 - the emblem (`content/freeway/emblem.svg`, a Route 404 shield over a sunset road) as the icon;
-- the `game-lines` block (`gtf lines`: the line book, 882 lines, about 25,000 characters of
+- the `game-lines` block (`gtf lines`: the line book, 974 lines, about 30,300 characters of
   English) with `<html lang="en">`, then the fonts for every script the hub translates into
   (`assets/fonts`, OFL) as `font-NAME` blocks.
 
@@ -32,10 +32,12 @@ Ubuntu's binaryen 108 breaks wasm-bindgen's externref table, and `scripts/build-
 `--wasm-opt` with it.
 
 **Room for the translations.** Each language the hub adds repeats every line under its id: about
-76.5 kB a language for this book (its ids, 28 kB, weigh more than its English). With all 79 the
-page comes to about 23.9 MiB, so keep the book about this size. A line added costs its id and
-about twice its English in every language; the radio's on-screen talk (the DJs' cards and SPNN's
-subtitles, 8,390 characters) stays English for that reason (`PROGRESS.md`, Decisions).
+80 kB a language for this book (its ids, 31 kB, weigh nearly as much as its English, at the 1.6
+bytes a character 52in1's own translations average). With all 79 the page comes to about
+24.2 MiB of the 25, so keep the book about this size: a line added costs its id and about 1.6
+times its English in every language. The radio's DJs and SPNN's anchor are in the book; SPNN's
+ads (brand parody) and its live traffic and weather reports stay English flavour, as the
+billboards do (`PROGRESS.md`, Decisions).
 
 Outside a session (no hub, or not in the hub's frame) the page plays as it always has: the boot
 splash, the title over the city, the story and free roam, the attract loop on phones.
@@ -114,10 +116,15 @@ page's list must be `session::MOMENTS`, in order, and the test checks it).
 ## Languages
 Every line a player reads comes from the line book (`crates/gtf_game/src/lines.rs`,
 `content/freeway/lines.toml` and `lines/*.toml`, plus the lines data files make). The page carries
-it as its `game-lines` block; 52in1 adds the translations when it imports the game. The UI kit
-lays right-to-left languages out from the right on the face's own baseline. Check a language with
-`scripts/gtf-shots.sh OUT_DIR target/release/gtf ar-XB` (every screen) and in the browser with
-`?lang=CODE`.
+it as its `game-lines` block; 52in1 adds the translations when it imports the game. The radio's
+DJs (on the radio card) and SPNN's anchor and callers (subtitles) speak from it too, said for as
+long as their English takes. What stays English is what is painted in the world (street and shop
+signs, billboards), SPNN's ads and its live traffic and weather reports. The UI kit lays
+right-to-left languages out from the right on the face's own baseline, a Latin name or a number
+in an Arabic line on the face itself. Check a language with
+`scripts/gtf-shots.sh OUT_DIR target/release/gtf ar-XB` (every screen), the radio with
+`radio freeway_fm` then `radio seek end` (a DJ's break) or `radio spnn` then `radio seek 13` in
+`gtf repl`, and in the browser with `?lang=CODE`.
 
 ## Testing
 All of these run on SwiftShader (headless Chromium) on a machine without a GPU.
@@ -151,7 +158,9 @@ folder and zips it as `target/hub/Grand-Theft-Freeway-BX-package.zip`. The cover
 baseline JPEGs at quality 90 that the game takes of itself (`gtf capture`, the page's own game and
 renderer), the moments' bots at the wheel, so every run gives the same frames: `0.jpg` the title
 screen over the city, `1.jpg` the Freeway Gap jump in the air over the harbor road, `2.jpg` the
-Pretzel sprint under Route 404. Look at every cover before handing it in.
+three-star night under the SPPD helicopter: the escape moment at 23:30, the cruisers and officers
+closing in on the Kaze, from a still camera ahead of it (the game's `photo` command). Look at
+every cover before handing it in.
 
 The package is handed over, not committed. Bringing it onto the wall is the owner's step, in a
 52in1 session:

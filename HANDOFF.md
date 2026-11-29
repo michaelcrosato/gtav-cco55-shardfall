@@ -13,7 +13,8 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
   `Game::round` reports it (`docs/AI_HUB.md`, *Hook games*).
 - **The game is ready for 52in1** (`docs/gtf/HUB.md`):
   - the page carries 52in1's head from `content/freeway/hub.json`, the session client 1.4.0,
-    the line book (`game-lines`, 882 lines) and the fonts;
+    the line book (`game-lines`, 974 lines, about 30,300 characters, the radio's DJs and news
+    anchor included) and the fonts;
   - parallel and ghost rounds ("earn the most cash before time runs out") and six moments;
   - the player's 52in1 volumes and the DualSense's light bar, triggers, haptics and touchpad;
   - every player-facing line from the book, right-to-left included.
@@ -51,9 +52,10 @@ scratch copy of its checkout, `scripts/hub_session.mjs`, `scripts/gtf-browser-ch
 - The page ships without `wasm-opt`: Ubuntu's binaryen 108 breaks wasm-bindgen's externref
   table, and `scripts/build-web.sh` refuses it (a newer binaryen was not tried here). It leaves
   out the wasm's function names instead (`--no-names`, 0.9 MB).
-- **Room for the translations is about 1.1 MiB:** with all 79 languages the 52in1 page would be
-  about 23.9 MiB of its 25 (each language repeats the book's long ids). Keep the line book about
-  its size; the radio's on-screen talk stays English for this reason (`docs/gtf/HUB.md`).
+- **Room for the translations is about 0.8 MiB:** with all 79 languages the 52in1 page would be
+  about 24.2 MiB of its 25 (each language repeats the book's long ids; 52in1's own translations
+  measure 1.6 bytes a character on average). Keep the line book about its size: SPNN's ads and
+  its live traffic and weather reports stay English for this reason (`docs/gtf/HUB.md`).
 - Dense traffic can still lock a junction box; bot chases are chaotic, so re-run every mission
   and activity on five seeds after touching traffic, the police or the bots (`GTF_SEEDS=5`).
 - After a fall beside a building the death camera can sit against the wall; no heat haze;

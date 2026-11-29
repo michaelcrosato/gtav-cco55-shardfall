@@ -126,7 +126,9 @@ each to be re-cut on upstream's current code:
    `cli::main_with`; `9bd019a`): it lifts upstream's limit that a game must compile into the
    engine crate.
 2. **The line book from the game** (`1d8e5d9`) and **the kit's right to left** (`a034d9d`,
-   `f6e9f36`, `c4ccdfa`, `f6da3e4`), for any game drawn with `pav_kit`.
+   `f6e9f36`, `c4ccdfa`, `f6da3e4`, and `9843ec4`: a line mixing scripts keeps its wrap), for any
+   game drawn with `pav_kit`; with the HUD's centred lines wrapping between the bottom corners
+   (`db09d45`).
 3. **E15**, the hub round for hook games (`23d76c7`), with the DualSense extras and the player's
    volumes for hook games (`4701266`), the rumble in the browser (`bbb109f`) and
    `hub_session.mjs --page --slug` (`ce6f47b`).

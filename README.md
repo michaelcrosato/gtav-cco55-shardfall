@@ -39,7 +39,7 @@ roadwork and a swap in a harbor warehouse. Leave it alone on the title screen an
   escape, a repo run, a dock shootout and a sprint race); the player's 52in1 volumes; the
   DualSense's light bar (the crook's colour, police lights in a chase), adaptive triggers
   (throttle, brake, a gun's break), haptics and touchpad ([`docs/gtf/HUB.md`](docs/gtf/HUB.md)).
-- **Every word from a line book:** 882 lines ready for 52in1's languages, right-to-left
+- **Every word from a line book:** 974 lines ready for 52in1's languages, right-to-left
   included; `?lang=CODE` in the browser.
 - **Attract mode:** ten seconds idle on the title or menus and the game plays itself through
   seven vignettes (a golden-hour cruise, a police chase, a dock gunfight, a character switch, a

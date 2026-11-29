@@ -440,7 +440,7 @@ whole at that commit and the page held against each:
 | A4 The game unchanged | ✔ | Bots on seeds 1–5 from release binaries: the 12 story and activity suites (141 s), the ignored activity suite, the 3 street activities (253 s), and the three-star evasion test (41 s, as U0) pass. `perf view=all split=true`: every view within budget; triangles and draw calls identical in all 37 views; totals −7% frame build, −5% tick. Ten views moved > 10% either way on sub-2 ms timings; re-measured paired with U0's binary (three runs each, `perf-pairs.tsv`), every frame build is within 10% (−14% to +7%), and every tick except freighter (+0.07 ms: 0.15 → 0.22) and pier_night (+0.08 ms, noisy runs), far inside the budget. Soaks traffic, peds, roam and attract 600 s `ok` (no stuck cars, NaN or falls; 1–2 AI crash sites, as U0). Replay tests pass. `scripts/gtf-shots.sh`: 59 of 60 captures pixel-identical to U0's; quay_dead_end differs by one distant pedestrian (the ramps now off the walk map; `out/u1/quay_compare.png`, looked at) |
 | U2 Platform | ✔ | Create + Options (52in1's bar) masked until both are released: lifting Create first no longer presses Options, i.e. the pause menu (`efb31e1`, a test); the touchpad's press reaches the game's pad state (the map); upstream's any-pad remap is in the shared page shell; `pad_fx` stays off for hook games (the game's own rumble) |
 | A5 Builds | ✔ | From a worktree at `23d76c7` (the merge, its fixes, E15): the web page (14.8 MB; wasm 37.5 MB, 11.0 MB gzipped) passes `web-check.mjs` on SwiftShader: desktop boots in 2.2 s, the title at 168 s, the attract loop after its idle at 804 s, Space back to the title (958 s in all); phone (844×390, touch) goes straight into the attract loop, a tap leaves it playing (`attract: a touch; the loop plays on`), the dock fight next; no panic (`out/u1/web-desktop/`, `web-mobile/`, looked at). The Windows build (`scripts/build-windows.sh`, 16 min cold) boots under Wine: `shardfall.exe` (`scripts/smoke-windows.sh`) and `grand_theft_freeway.exe`, which reaches the title at 3.3 s and the attract loop at 13 s (`out/u1/smoke-gtf/screen.png`, looked at) |
-| A6 Languages | ✔ | The line book (`gtf_game::lines`, `content/freeway/lines*.toml`, data lines from each module, the UI kit's own words): 842 lines, 24,397 characters of English (the brief's budget near 30,000; the hub holds at 50,000), every one by id with notes and `max` widths. Every player-facing string goes through it (four agents by area, then a check: `every_line_the_code_names_is_in_the_book`). `scripts/gtf-shots.sh` in `en-XA`, `zh-XC` and `ar-XB` (60 screens each, `out/u3/shots*-*/`, looked at as sheets): `en-XA` shows no plain English but names, words painted in the world and the developer's UI gallery; `zh-XC` draws every line in Noto (no boxes) and wraps inside its boxes (fixed: lines broke only at spaces); `ar-XB` runs right to left, right-aligned in its boxes, numbers the right way round (fixed: a line split across two fonts turned them round). The page carries the `game-lines` block (`html lang="en"`), the nine Noto fonts and the emblem: 19.9 MB before the translations, `<meta charset>` at byte 40. **The size budget** (§5.2), measured with the ids at the end of the run: the book (882 lines, 24,972 characters) costs about 76.5 kB a language, so with all 79 the final page (19.0 MB, without the wasm's names) would be about 23.9 MiB of the 25 MiB hold; the radio's on-screen talk (8,390 characters) would pass it and stays out, as §5.2 provides (Decisions) |
+| A6 Languages | ✔ | The line book (`gtf_game::lines`, `content/freeway/lines*.toml`, data lines from each module, the UI kit's own words): 842 lines, 24,397 characters of English (the brief's budget near 30,000; the hub holds at 50,000), every one by id with notes and `max` widths. Every player-facing string goes through it (four agents by area, then a check: `every_line_the_code_names_is_in_the_book`). `scripts/gtf-shots.sh` in `en-XA`, `zh-XC` and `ar-XB` (60 screens each, `out/u3/shots*-*/`, looked at as sheets): `en-XA` shows no plain English but names, words painted in the world and the developer's UI gallery; `zh-XC` draws every line in Noto (no boxes) and wraps inside its boxes (fixed: lines broke only at spaces); `ar-XB` runs right to left, right-aligned in its boxes, numbers the right way round (fixed: a line split across two fonts turned them round). The page carries the `game-lines` block (`html lang="en"`), the nine Noto fonts and the emblem: 19.9 MB before the translations, `<meta charset>` at byte 40. **The size budget** (§5.2), measured with the ids at the end of the run: the book (882 lines, 24,972 characters) costs about 76.5 kB a language, so with all 79 the final page (19.0 MB, without the wasm's names) would be about 23.9 MiB of the 25 MiB hold; the radio's on-screen talk (8,390 characters) would pass it and stays out, as §5.2 provides (Decisions). **Then, measured against 52in1's own translations** (1.6 bytes a character, not the 1.9 first assumed), the radio's DJs and SPNN's anchor joined the book (`5bc09ca`): **974 lines, 30,282 characters**, about 24.2 MiB for the page with all 79 languages. Their lines were looked at on the radio card and in SPNN's subtitles in en-XA, zh-XC and ar-XB; doing so found two kit bugs, fixed (`db09d45` the centred lines between the bottom corners, `9843ec4` right-to-left runs by script). The 60 screens re-taken in the three test languages after the fixes (`out/u8/shots-*`, looked at as sheets and zoomed at the bottom band): the objective and subtitles wrap clear of the minimap, the vehicle card and the phone; Arabic stays inside its boxes |
 | A7 Sessions | ✔ | E15 in the engine (`23d76c7`; the starter game's `tests/rounds.rs`, 4 tests) and the game's rounds (`crates/gtf_game/src/session.rs`, `tests/session.rs`): parallel and ghost score the cash a round earns from empty pockets, the seat's crook kept for the round (`f73ce1d`), the activities offered (`920f50d`). 52in1's own `scripts/hub-check.mjs` on the page (a scratch copy of the 52in1 checkout, SwiftShader): **all 11 cases pass** — parallel 1 and 2 players, 2 with the host leaving; ghost 2, 3 and 4, 3 with the host leaving; moments 1 and 2, 2 with the host leaving; every case at 150 ± 50 ms and 5% loss; and the page on its own (`out/u5/harness/hub-check.log`, `.json`). The harness at 4 players on that network: parallel and moments pass every check (`out/u5/harness/parallel-4.log`, `moments-4.log`); `ready()` 2.2 s after `hello` with one copy, all four ready by 6.2 s. Real sessions, `scripts/hub_session.mjs` with two players through 52in1's own session page (`--page`/`--slug`, `ce6f47b`): parallel, ghost and moments on the local transport and ghost over the WebRTC mesh all play to the hub's results (ghost ~150 messages and 110 KB a seat each way; parallel and moments send nothing; `out/u5/session/hub_session.json`, the screenshots looked at). Its one game error, a pointer-lock request rejected after a slow frame, is fixed (`67cffed`); the other console lines are the hub page reaching hosts this sandbox blocks. Outside a session the page plays as before (hub-check's "on its own"; the browser check) |
 | A8 Moments | ✔ | Six tagged moments with five verbs (jump ×2, escape, park, defeat, race), each a short mission (`content/freeway/missions/mo_*.toml`); `tests/session.rs` checks the page's list is `session::MOMENTS` and that the bot clears each inside its time and doing nothing fails it (seeds 1–5, re-run at the end from a release build: pier-ramp 8.3 s of 20, freeway-gap 6.7/20, lose-the-cops 20.5–20.8/45, repo-run 11.2–19.0/40, dock-shootout 6.8–12.0/40, pretzel-sprint 26.3/45; `out/u6/moments-5.log`). The harness passes moments with 1, 2 and 4 players, and with the host leaving |
 | A9 Settings and controller | ✔ | `AIHubSettings` music and effects multiply the game's music and loops (`hub::volumes`, its test; `4701266`); hub-check `--settings` finds `AIHubSettings` with a DualSense connected, hears the player turn music and effects down, and sees no errors. The DualSense extras: the light bar and adaptive triggers asked as `AppRequests::pad` (`dualsense.rs`, its test) and sent only as the player allows (`pad_fx` test `a_hook_games_extras_go_only_where_the_player_allows`); haptics are the game's rumbles, reaching the browser's pads (`bbb109f`); the touchpad's press opens the map (U2). Every screen works on a pad (the game is controller-first: M-phase D-rows; the gallery and the pause menu driven with `input press=`). **52in1's `hub-check --settings` passes all ten checks on the final page** (`out/u7/hub-check-settings.log`, `.json`): on its own it draws, has no errors, and Cross or Options changes the first screen as Enter does (98% each, 5% left alone); on the wall it finds `AIHubSettings` with a DualSense, hears the music and effects turned down, reads the pad 322 times while its buttons are pressed and still draws. It first failed on SwiftShader; the two engine fixes that made it pass (`c303b74`, `2dbbf2a`) are in Decisions. From reading `retrofit-settings.md` whole: the title, the front menus, the loading cards and the attract loop now give the light back to 52in1 and let both triggers go (`a2f3d89`; the frontend test checks the title's and play's), and `hub:controls` names the controller (`fa13e1b`) |
@@ -949,7 +949,8 @@ whole at that commit and the page held against each:
 - 2026-11-29 (session 6) — **The covers are taken by the game itself** (`gtf capture`, the same
   game and renderer, with the moments' bots driving), not from the page in SwiftShader: the
   browser could only catch a moment's opening seconds with nobody at the controls, in fifteen
-  minutes. 0: the title screen; 1: the Freeway Gap jump in the air; 2: the Pretzel sprint.
+  minutes. 0: the title screen; 1: the Freeway Gap jump in the air; 2: the Pretzel sprint, later
+  the three-star night under the helicopter (below).
 - 2026-11-29 (session 6) — **Right-to-left text is lifted onto the kit's baseline** (egui sets a
   row's baseline by its family's first font; Noto Sans Arabic's ascent is 1.37 em, Barlow's
   1.0): every Arabic line had sat 0.37 em low, its labels on their bars.
@@ -979,19 +980,21 @@ whole at that commit and the page held against each:
   `hub:controls` now names the controller, "gamepad to play", in 159 of its 160 characters
   ("F to take a car", as the session's how-to says; `fa13e1b`). The stats' names (4-16
   characters), the moments' lengths and goals and every other rule of the six documents held.
-- 2026-11-29 (session 6) — **The line book stays about 25,000 characters; the radio's talk stays
-  outside it.** UPDATE_PLAN §5.2 sets "near 30,000 characters" as the size budget: what a page
-  can carry once the hub adds all 79 languages within 25 MiB, with the radio's long talk left
-  out "if it runs long". Measured rather than taken from the rule of thumb (about 2 KB per 1,000
-  characters, which assumes short ids), each language repeats every id: 28,376 bytes of ids
-  against 25,261 characters of English, about 76.5 kB a language at 1.9 bytes of text per
-  English character (the 79 languages' scripts weighted: Latin about 1.2, Cyrillic, Greek and
-  Arabic about 2, the Indic scripts about 3.6). All 79 come to about 6.05 MB: the page 25.06 MB,
-  23.9 MiB, 1.1 MiB under the hold (at a pessimistic 2.5 bytes, 0.05 MiB over; languages.md's
-  own answer then is the first set first). The radio's on-screen talk, 8,390 characters (the
-  DJs' lines on the radio card, SPNN's intros, headlines, ads, calls, traffic and weather), would
-  add about 1.9 MB and pass the hold, so it stays English flavour, as the street signs do. The
-  book is the 882 lines that remain, 24,972 characters (25,261 with every plural form).
+- 2026-11-29 (session 6) — **The line book is about 30,300 characters, the radio's DJs and news
+  anchor included.** UPDATE_PLAN §5.2's size budget: the book "near 30,000 characters", so that
+  the page stays within 25 MiB once the hub adds all 79 languages, with the radio's long talk left
+  out only "if it runs long". Measured rather than taken from the rule of thumb (about 2 KB per
+  1,000 characters, which assumes short ids): each language repeats every id (31 kB of ids for
+  this book), and 52in1's own nine translations (`assets/lang/*.json` at `aceeac6`) average 1.63
+  bytes of text per English character (es-419 1.25, fr 1.27, pt-BR 1.22, id 1.03, zh-Hans 0.99,
+  ar 1.93, ru 2.03, hi 2.46, bn 2.51), about 1.6 across the 79 languages' scripts. An estimate at
+  1.9 bytes first kept the radio out; the measured figure brought it in: the DJs' lines on the
+  radio card and SPNN's intros, headlines, sign-offs and call-ins (92 lines, 5,161 characters,
+  `5bc09ca`). The book is 974 lines, 30,282 characters (30,422 with every plural form): about
+  80 kB a language, the page with all 79 about 24.2 MiB of the 25. SPNN's ads (brand parody) and
+  its live traffic and weather reports stay English flavour, as the billboards do; they would
+  pass the hold. If the hub's pass ever finds it over, languages.md's answer is the first set
+  first.
 - 2026-11-29 (session 6) — **52in1's page leaves out the wasm's function names** (`build-web.sh
   --no-names`: `wasm-bindgen --remove-name-section`, used by `gtf-hub-package.sh`): 889 KB off
   the page (19,909,002 → 19,019,521 bytes; the wasm 37.6 → 32.2 MB, 11.09 → 10.42 MB gzipped),
@@ -1000,20 +1003,31 @@ whole at that commit and the page held against each:
   The 9.3 MB of data the wasm carries includes other games' content (Shardfall's affixes, the
   Pavilion plaza) and a 2 MB motion-capture set: cutting them is an engine change for later
   (Open issues).
-- 2026-11-29 (session 6) — **`2.jpg` stays the Pretzel sprint, not UPDATE_PLAN §5's "three-star
-  chase under the helicopter's searchlight".** Tried natively on 2026-11-29: the escape moment at
-  23:30 with three stars (the SPPD helicopter comes with its searchlight), the attract loop's
-  `hot_pursuit` vignette, and the chase camera swung round by the right stick. The chase camera
-  faces away from the pursuers, the moment's bot leaves them behind within seconds, the attract
-  frames carry the demo card and "PRESS ANY BUTTON", and the searchlight blows the white Kaze
-  out. The covers, the title, the Freeway Gap jump at golden hour and the Pretzel sprint, stay as
-  looked at (byte-identical in every rebuild). A capture camera the game could place (a pursuer's
-  view) would make the planned shot: Open issues.
-- 2026-11-29 (session 6) — **`dist/GrandTheftFreeway-BX.html` is not rebuilt for the last
-  changes** (a third commit of the page): none of them reaches the standalone page. The light bar
-  and the triggers go only through 52in1, `hub:controls` and `--no-names` are the 52in1 page's,
-  so the committed page plays exactly as the code would build it. The two commits already in the
-  history stay (rewriting them needs a force-push, which CLAUDE.md forbids).
+- 2026-11-29 (session 6) — **`2.jpg` is the plan's three-star night under the SPPD helicopter**
+  (UPDATE_PLAN §5), taken with the game's `photo` command: the escape moment at 23:30 with three
+  stars, 16 s without moving, the cruisers and officers closing in on the Kaze, the helicopter
+  overhead under the moon, from a still camera in the road ahead of it (`c33b7d2`; three renders
+  byte-identical). The chase camera had faced away from the pursuers, the moment's bot left them
+  behind, and the attract loop's frames carry the demo card; the Pretzel sprint was the cover
+  until then. The covers now run day, golden hour and night.
+- 2026-11-29 (session 6) — **`dist/GrandTheftFreeway-BX.html` stays as committed in `08945c7`**,
+  not committed a third time (UPDATE_PLAN asked for once; the two commits in the history stay,
+  since rewriting them needs a force-push, which CLAUDE.md forbids). It predates the last fixes:
+  the title's light, `hub:controls` and `--no-names` never reach it; the radio's lines from the
+  book, the HUD's centred lines between the corners and the right-to-left runs do (in English it
+  differs only where a long objective or subtitle met a corner). The 52in1 package carries them
+  all; the next standalone release rebuilds the page.
+- 2026-11-29 (session 6) — **The HUD's centred lines wrap between the bottom corners**
+  (`db09d45`, pav_kit). The objective (1,100 px) and the subtitles (1,240 px) were centred without
+  regard to the corners: a long objective ran under the minimap's vitals and onto the vehicle
+  card's line (a DJ's line on the radio card sat on the same row; seen while checking the radio in
+  the test languages). The layout keeps the corners' edges where they reach the bottom band, the
+  lines wrap inside the room between (never under 480), and the vehicle card keeps right of that.
+- 2026-11-29 (session 6) — **A right-to-left line keeps to one script per run** (`9843ec4`,
+  pav_kit). A run with Arabic letters is drawn from the face's twin, whose Latin letters are
+  wider: "Boulevard." in an Arabic DJ line measured 248.6 px on the face and drew 308.4 px on the
+  twin, past its 256 px wrap and the screen's edge (measured with a debug print, since removed).
+  Latin names and numbers now draw on the face, as wide as measured.
 
 ## Open issues
 - **52in1 (2026-11-29):** the page ships without `wasm-opt` (binaryen 108 breaks it; a newer
@@ -1082,15 +1096,14 @@ whole at that commit and the page held against each:
   FREEWAY FM 104.04 and the Big Wheel exists: both fixed by the landmarks merge.)
 - **Bot test time:** each story mission takes the bot 1-5 minutes of game time, so the
   `story_*` tests are ignored (run them in release, in parallel).
-- **The 52in1 page's room for every language is about 1.1 MiB** (session 6, Decisions): the
-  line book's long ids cost more per language than its English. Ways to more room, each for a
-  later session: shorter ids before the game is published (translations are filed under them);
-  leaving other games' content (Shardfall's, the Pavilion plaza's) out of `grand_theft_freeway`'s
-  wasm, an engine change (9.3 MB of data in the wasm); `wasm-opt -Oz` with a binaryen newer than
-  108. The radio's talk can join the book once there is room.
-- **No capture camera the game can place** (session 6): the plan's night three-star chase cover
-  needs a view from behind the pursuers; the chase camera faces forward and the attract shots
-  carry the demo card.
+- **The 52in1 page's room for every language is about 0.8 MiB** (session 6, Decisions): the
+  line book's long ids cost nearly as much per language as its English. Ways to more room, each
+  for a later session: shorter ids before the game is published (translations are filed under
+  them); leaving other games' content (Shardfall's, the Pavilion plaza's) out of
+  `grand_theft_freeway`'s wasm, an engine change (9.3 MB of data in the wasm); `wasm-opt -Oz` with
+  a binaryen newer than 108. SPNN's ads, traffic and weather can join the book once there is room.
+- **`dist/GrandTheftFreeway-BX.html` predates the last fixes** (session 6, Decisions): rebuild it
+  with the next standalone release (`scripts/build-gtf-web.sh`).
 
 ## Log
 - 2026-10-17 — Planning: engine studied at `0098196`; measured starter bot (3/3 wins), Drift Circuit
