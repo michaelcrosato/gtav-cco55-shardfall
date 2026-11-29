@@ -120,7 +120,12 @@ All of these run on SwiftShader (headless Chromium) on a machine without a GPU.
   node scripts/hub-check.mjs games/Grand-Theft-Freeway-BX.html --browser-args "--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader --use-angle=swiftshader"
   ```
   It plays parallel at 1 and 2 players, ghost at 2, 3 and 4, moments at 1 and 2, each with the
-  host leaving too, all at 150 ± 50 ms and 5% loss, then the page on its own.
+  host leaving too, all at 150 ± 50 ms and 5% loss, then the page on its own. With `--settings`
+  it checks the player's settings and the controller: on its own a pad's Cross or Options does
+  on the first screen what Enter does; on the wall the game finds `AIHubSettings` and a
+  DualSense, hears the volumes change, reads the pad as it plays and still draws. Both pass on
+  SwiftShader: the page latches a pad press between two slow frames (`web/index.html`), and a CPU
+  renderer draws a tenth of a megapixel without outlines (`pav_app::quality`).
 - **Real sessions**, `scripts/hub_session.mjs CHECKOUT OUT_DIR --modes=parallel,ghost,moments
   --relay=ghost --page=games/Grand-Theft-Freeway-BX.html --slug=grand-theft-freeway-bx`: two players
   through the hub's own session page, lobby, card and results (run the checkout's

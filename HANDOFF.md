@@ -18,9 +18,10 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
   - the player's 52in1 volumes and the DualSense's light bar, triggers, haptics and touchpad;
   - every player-facing line from the book, right-to-left included.
 - **Checks passed** (`PROGRESS.md`, rows A1-A12): 52in1's own `scripts/hub-check.mjs` (all 11
-  cases), the harness at 4 players on a poor network, real two-player sessions through the
-  hub's session page (`scripts/hub_session.mjs`), the catalogue's checker, the browser check at
-  three window sizes in the three test languages, the game's suites and bots.
+  cases, and its `--settings` run: the player's settings and the controller), the harness at 4
+  players on a poor network, real two-player sessions through the hub's session page
+  (`scripts/hub_session.mjs`), the catalogue's checker, the browser check at three window sizes
+  in the three test languages, the game's suites and bots.
 - **Deliverables:** the package `target/hub/Grand-Theft-Freeway-BX-package.zip` (not
   committed: `scripts/gtf-hub-package.sh --model NAME --effort LEVEL` remakes it) and
   `dist/GrandTheftFreeway-BX.html` (committed once, rebuilt this run). Both were sent to the user.
@@ -43,10 +44,10 @@ scratch copy of its checkout, `scripts/hub_session.mjs`, `scripts/gtf-browser-ch
 
 ## Known issues
 `PROGRESS.md` → Open issues is the full list. The ones a player or the hub might meet:
-- On SwiftShader (no GPU) the page draws well under a frame a second; a round still keeps time
-  (its logic runs between frames), but hub-check's `--settings` run fails on timing there (its
-  screenshots and its controller window come before the page has drawn). A real GPU is
-  unaffected; this cloud has none.
+- On SwiftShader (no GPU) the page draws well under a frame a second (a CPU renderer gets a
+  tenth of a megapixel and no outlines); a round still keeps time (its logic runs between
+  frames), pad presses between frames are latched, and every 52in1 check passes there. A real
+  GPU is the player's case; this cloud has none.
 - The page ships without `wasm-opt`: Ubuntu's binaryen 108 breaks wasm-bindgen's externref
   table, and `scripts/build-web.sh` refuses it (a newer binaryen was not tried here).
 - Dense traffic can still lock a junction box; bot chases are chaotic, so re-run every mission
