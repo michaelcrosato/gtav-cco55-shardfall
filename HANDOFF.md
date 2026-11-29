@@ -26,9 +26,12 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
 - **Deliverables:** the package `target/hub/Grand-Theft-Freeway-BX-package.zip` (not
   committed: `scripts/gtf-hub-package.sh --model NAME --effort LEVEL` remakes it) and
   `dist/GrandTheftFreeway-BX.html` (committed once, rebuilt this run). Both were sent to the user.
-- **Next, the owner's:** bring the package onto the wall in a 52in1 session (`docs/gtf/HUB.md`,
-  *The package*, has the `pnpm ingest` and `translate.mjs` commands), and decide on the offer
-  upstream (`docs/gtf/ENGINE_ANALYSIS.md` §6b; PLAN.md §10.6).
+- **On 52in1.com since 2026-11-29** (52in1 `3ef2a077`, at the owner's word): imported with
+  `pnpm ingest`, translated into the first nine languages (Sonnet 5.5 at medium), deployed.
+  A new build goes on the same way (`docs/gtf/HUB.md`, *The package*).
+- **Next, the owner's:** `pnpm strips:upload` in 52in1 for the covers' big frames (needs
+  wrangler), whether the game joins a hand-picked shelf, and the offer upstream
+  (`docs/gtf/ENGINE_ANALYSIS.md` §6b; PLAN.md §10.6).
 
 ## How to check it
 ```sh
@@ -67,8 +70,10 @@ scratch copy of its checkout, `scripts/hub_session.mjs`, `scripts/gtf-browser-ch
 - **Cloud containers:** sessions on the `gtav-cco55-shardfall` cloud environment get the
   toolchain and tools from its setup script before Claude starts. Chromium needs
   `CHROMIUM_KEEP_GL_SWITCHES=1` for SwiftShader's WebGPU; Wine needs `TMPDIR` unset.
-- **Never push to 52in1 or Shardfall, and never ingest:** the owner does that. Test 52in1's
-  scripts in a scratch copy of its checkout (its `scripts/`, `lib/hub/` and small folders).
+- **52in1 and Shardfall are pushed to only at the owner's word** (on 2026-11-29 the owner asked
+  for this game to go onto 52in1, and it went in by 52in1's own CLAUDE.md: `pnpm ingest`, the
+  translations, a PATCH-NOTES line, `pnpm test` on Node 24 (`/opt/node24`), a push to its
+  `main`, which deploys). Otherwise test 52in1's scripts in a scratch copy of its checkout.
 - **Looking at things:** script the REPL (`printf 'load scene=...\nstep ticks=...\ncapture
   hud=true out=...\n' | gtf repl`) and open every image; `play bot=true ticks=N` lets a
   mission's or moment's bot drive first; `lines lang=ar-XB` shows a test language.

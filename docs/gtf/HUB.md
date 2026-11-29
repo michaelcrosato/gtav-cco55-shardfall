@@ -162,8 +162,9 @@ three-star night under the SPPD helicopter: the escape moment at 23:30, the crui
 closing in on the Kaze, from a still camera ahead of it (the game's `photo` command). Look at
 every cover before handing it in.
 
-The package is handed over, not committed. Bringing it onto the wall is the owner's step, in a
-52in1 session:
+The package is handed over, not committed. It went onto the wall on 2026-11-29 at the owner's
+word (52in1 `3ef2a077`); a new build goes on the same way, in a 52in1 session, by 52in1's own
+CLAUDE.md (its PATCH-NOTES line, `pnpm test` on Node 24, a push to its `main`, which deploys):
 
 ```bash
 pnpm ingest PATH/TO/package --dry-run
