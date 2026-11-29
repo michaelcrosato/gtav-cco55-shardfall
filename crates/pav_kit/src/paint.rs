@@ -415,8 +415,13 @@ impl Cx<'_> {
 
     // ---- text -------------------------------------------------------------------------------
 
+    /// Lays out one run of text. Games give text in reading order (`pav_core::lines::logical`);
+    /// in a right-to-left language the run is readied for egui's shaper here
+    /// (`lines::for_rtl_shaper`: a run that starts with a left-to-right letter is left alone).
     pub fn galley(&self, text: impl Into<String>, font: FontId, color: Color32) -> Arc<Galley> {
-        self.p.layout_no_wrap(text.into(), font, color)
+        let text = text.into();
+        let text = if pav_core::lines::rtl() { pav_core::lines::for_rtl_shaper(&text) } else { text };
+        self.p.layout_no_wrap(text, font, color)
     }
 
     pub fn text_width(&self, text: &str, font: &FontId) -> f32 {

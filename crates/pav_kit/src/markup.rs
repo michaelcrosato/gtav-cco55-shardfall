@@ -316,6 +316,15 @@ impl Cx<'_> {
             }
             flush(&mut run, run_color, &mut x, &mut items);
             widest = widest.max(x);
+            if pav_core::lines::rtl() {
+                // Right to left: the line's first words (and a speaker's name) at its right end.
+                for item in &mut items {
+                    match item {
+                        RichItem::Text { galley, x: at, .. } => *at = x - *at - galley.size().x,
+                        RichItem::Glyph { x: at, w, .. } => *at = x - *at - *w,
+                    }
+                }
+            }
             out.push(RichLine { items, width: x });
         }
         let line_h = font.size * 1.22;
@@ -325,9 +334,15 @@ impl Cx<'_> {
     }
 
     /// Paints laid-out text with its rows starting at `top_left.y`; each line is aligned
-    /// within `width` from `top_left.x`.
+    /// within `width` from `top_left.x`. `align` is by the reading direction: in a right-to-left
+    /// language `Min` (the start) is the right edge.
     pub fn paint_rich(&self, rich: &Rich, top_left: Pos2, width: f32, align: Align, fx: Fx) {
         let glyph_h = self.glyph_height(&rich.font);
+        let align = match (pav_core::lines::rtl(), align) {
+            (true, Align::Min) => Align::Max,
+            (true, Align::Max) => Align::Min,
+            (_, a) => a,
+        };
         for (i, line) in rich.lines.iter().enumerate() {
             let x0 = match align {
                 Align::Min => top_left.x,
