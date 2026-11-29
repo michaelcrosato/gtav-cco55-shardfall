@@ -97,8 +97,7 @@ pub static TOOLS: &[Tool] = &[
             arg("width", "integer", "default 960"),
             arg("height", "integer", "default 540"),
             arg("stats", "string", "true adds render cost; only returns it without an image"),
-            arg("ui", "boolean", "the game UI over it (default: in a game)"),
-            arg("hud", "boolean", "= ui"),
+            arg("ui", "boolean", "game UI over it (default: in a game; hud= too)"),
         ],
         run: t_capture,
     },
@@ -120,7 +119,7 @@ pub static TOOLS: &[Tool] = &[
         help: "Drive the player: hold a move direction/buttons for N ticks (press = only on the first tick).",
         args: &[
             arg("move", "array", "[x, z] world direction, e.g. [1, 0] = east, [0, -1] = north"),
-            arg("hold", "string", "held buttons: jump,crouch,use,interact... or pad south,l1,start..."),
+            arg("hold", "string", "held buttons: jump,crouch,use... or pad south,l1,start..."),
             arg("press", "string", "buttons pressed on the first tick"),
             arg("aim", "array", "[x, y, z] aim point (bomb throws)"),
             arg("stick", "array", "[lx, ly, rx, ry] controller sticks, y forward"),
@@ -229,7 +228,7 @@ pub static TOOLS: &[Tool] = &[
             arg("hold", "string", "held buttons while recording"),
             arg("press", "string", "buttons pressed at the start"),
             arg("out", "string", "output path"),
-            arg("hud", "boolean", "draw the game's UI over each frame"),
+            arg("hud", "boolean", "the game UI on each frame"),
         ],
         run: t_filmstrip,
     },
@@ -297,7 +296,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "hero",
-        help: "Change the hero: another character (character=KEY: game/heroes.toml; each has their own hero, a shared stash), level, gold, xp to add, a bar skill (slot=0..5 skill=key), full heal.",
+        help: "Change the hero: another character (character=KEY: game/heroes.toml; own hero, shared stash), level, gold, xp to add, a bar skill (slot=0..5 skill=key), full heal.",
         args: &[
             arg("character", "string", "play as this character (wanderer, kestrel, ysolde...)"),
             arg("level", "integer", "set the level"),
@@ -329,7 +328,7 @@ pub static TOOLS: &[Tool] = &[
             arg("bot", "boolean", "its bot plays until won or lost"),
             arg("ticks", "integer", "bot run cap (3600)"),
             arg("seeds", "integer", "bot runs on seeds 1..N"),
-            arg("cmd", "string", "game command for one tick first"),
+            arg("cmd", "string", "game command, first tick"),
         ],
         run: crate::play_tools::t_play,
     },
@@ -356,11 +355,11 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "loot_roll",
-        help: "Roll items without playing (item level, rarity, slot, count): full tooltips, or a summary of many rolls (rarity spread, affix frequency, value ranges) to check loot tables.",
+        help: "Roll items without playing: full tooltips, or a summary of many rolls (rarity spread, affix frequency, value ranges) to check loot tables.",
         args: &[
             arg("level", "integer", "item level (default the hero's or 10)"),
             arg("rarity", "string", "normal | magic | rare | unique (default: rolled)"),
-            arg("slot", "string", "weapon | offhand | helmet | body | gloves | boots | belt | amulet | ring"),
+            arg("slot", "string", "weapon|offhand|helmet|body|gloves|boots|belt|amulet|ring"),
             arg("count", "integer", "how many (default 5; more than 20 gives a summary)"),
             arg("bonus", "number", "item rarity bonus in percent"),
             arg("seed", "integer", "random seed (default 1)"),
@@ -369,7 +368,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "give",
-        help: "Give the hero an item: a unique by key, or a rolled item (level, rarity, slot); optionally wear it at once.",
+        help: "Give the hero an item: a unique by key, or a rolled item; equip=true wears it.",
         args: &[
             arg("unique", "string", "unique key (game/uniques.toml)"),
             arg("base", "string", "item base key (game/items.toml) for a plain item"),
@@ -382,19 +381,19 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "inventory",
-        help: "The hero's worn gear, bag and stash with every item described, gold, and the vendor's wares in town.",
+        help: "The hero's gear, bag, stash and gold, every item described, and the vendor's wares in town.",
         args: &[arg("brief", "boolean", "names only")],
         run: crate::game_tools::t_inventory,
     },
     Tool {
         name: "game_cmd",
-        help: "A menu action as the player does it (in the input frame: replays include it): pickup|equip|unequip|drop|sell|buy|stash|take|sell_all|bar|travel|use|auto_loot|sort|character with id/slot/skill/place/spot/name.",
+        help: "A menu action as the player does it (replays include it): pickup|equip|unequip|drop|sell|buy|stash|take|sell_all|bar|travel|use|auto_loot|sort|character with id/slot/skill/place/spot/name.",
         args: &[
             arg("do", "string", "the action"),
             arg("id", "integer", "item id"),
             arg("slot", "string", "equip slot (weapon, offhand, helmet, ring1...) or bar slot 0-5"),
             arg("skill", "string", "skill key for bar"),
-            arg("place", "string", "town | arena | lab | level for travel"),
+            arg("place", "string", "town|arena|lab|level for travel"),
             arg("depth", "integer", "depth for place=level"),
             arg("spot", "integer", "spot for use (the way down, a chest)"),
             arg("rarity", "integer", "sell_all up to / auto_loot from this rarity (0 normal .. 3 unique, 4 off)"),
@@ -416,7 +415,7 @@ pub static TOOLS: &[Tool] = &[
             arg("height", "integer", "default 720"),
             arg("image", "boolean", "draw it over a capture"),
             arg("out", "string", "PNG path"),
-            arg("focus", "boolean", "a PlayFrame game: only the focused element"),
+            arg("focus", "boolean", "PlayFrame: only the focused element"),
         ],
         run: crate::ui_tools::t_ui,
     },
@@ -432,7 +431,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "tree",
-        help: "The hero's passive tree: points, what the allocation gives; find nodes (find=fire or find=keystone), take=NAME allocates the shortest path to a node, refund=, respec=true, mastery=NAME option=N.",
+        help: "The hero's passive tree: points, what the allocation gives; find=fire|keystone finds nodes, take=NAME allocates the shortest path to one, refund=, respec=true, mastery=NAME option=N.",
         args: &[
             arg("find", "string", "search node names and effects ('keystone' lists keystones)"),
             arg("take", "string", "node name or id: allocate the path to it"),
@@ -446,7 +445,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "genome",
-        help: "Grow a creature from a seed (Spore-style genome: body, parts, palette, archetype, skills, name); body=/archetype=/element= fix those; spawn=true puts it in the game.",
+        help: "Grow a creature from a seed (genome: body, parts, palette, archetype, skills, name); body=/archetype=/element= fix those; spawn=true puts it in the game.",
         args: &[
             arg("seed", "integer", "genome seed"),
             arg("level", "integer", "monster level (default 10)"),
@@ -824,7 +823,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "levelmap",
-        help: "Top-down PNG map of a level: the current one, or a fresh one built for depth= (and seed=). Rooms, corridors, every mechanic's pieces, monster packs, the boss, exit and portal.",
+        help: "Top-down PNG map of a level: the current one, or one built for depth= (and seed=): rooms, corridors, mechanics, monster packs, the boss, exit and portal.",
         args: &[
             arg("depth", "integer", "build this depth (default: the level being played)"),
             arg("seed", "integer", "layout seed for depth= (default 1)"),
@@ -869,7 +868,7 @@ pub static TOOLS: &[Tool] = &[
     },
     Tool {
         name: "campaign",
-        help: "Balance pass: the bot plays down the levels (from= a depth, to= the last) for up to seconds= of game time, reporting each level: minutes, kills, deaths, damage taken, hero level in/out, gold.",
+        help: "Balance pass: the bot plays down the levels (from=, to=) for up to seconds= of game time, reporting each level: minutes, kills, deaths, damage taken, hero level in/out, gold.",
         args: &[
             arg("from", "integer", "start at this depth (default: where the hero is)"),
             arg("to", "integer", "stop after this depth (default 12)"),

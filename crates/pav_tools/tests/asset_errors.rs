@@ -103,7 +103,9 @@ fn the_field_guide_and_tool_list_stay_compact() {
     // clip_import, mocap, creature_edit and animsheet help. `lines` (AI Hub Languages) by trimming
     // clip_import, clips, creature_edit, creature_preview, anim_edit, anim_preview, look, mocap,
     // asset_import and animsheet help. `ui tree_zoom=` by trimming hero, see, campaign,
-    // look and tree_map help.
+    // look and tree_map help. The engine update's `capture ui=` (`hud=` stays as an alias),
+    // `input stick= triggers= cmd=`, `play cmd=`, `filmstrip hud=` and `ui focus=` by trimming
+    // game_cmd, loot_roll, give, hero, campaign, levelmap, tree, genome and inventory help.
     assert!(chars <= 48_000, "tools/list is {chars} chars");
     let tools = list["tools"].as_array().unwrap();
     let edit = tools.iter().find(|t| t["name"] == "asset_edit").unwrap();
