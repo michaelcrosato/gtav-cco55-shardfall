@@ -9,6 +9,9 @@
 #   LEVEL make the AI Hub's page (docs/AI_HUB.md).
 # --wasm-opt runs binaryen's `wasm-opt -Oz` on the wasm first (a fifth off the wasm, a fifteenth off
 #   the gzipped page; two minutes on four cores). It needs a binaryen newer than 108 (below).
+# --no-names leaves the functions' names out of the wasm (wasm-bindgen --remove-name-section): about
+#   a twentieth off the gzipped page, room for a game's translations. A crash still says what went
+#   wrong and where (file:line), without the functions on the way there.
 # --package NAME --bin NAME build another app binary (default: pav_app's shardfall), e.g. a game
 #   built on the engine (scripts/build-gtf-web.sh); the JS glue keeps the name shardfall.js inside.
 # Needs: rustup target add wasm32-unknown-unknown
@@ -18,6 +21,7 @@ caller=$PWD
 cd "$(dirname "$0")/.."
 single=false
 opt=false
+names=()
 pack=()
 package=pav_app
 bin=shardfall
@@ -27,6 +31,7 @@ while (($#)); do
 	case $1 in
 	--single-file) single=true ;;
 	--wasm-opt) opt=true ;;
+	--no-names) names=(--remove-name-section) ;;
 	--package | --bin)
 		(($# > 1)) || { echo "build-web.sh: $1 needs a value" >&2; exit 2; }
 		if [[ $1 == --package ]]; then package=$2; else bin=$2; fi
@@ -60,7 +65,7 @@ out=target/web
 if $single; then
 	bindgen=$(mktemp -d)
 	trap 'rm -rf "$bindgen"' EXIT
-	wasm-bindgen --target web --no-typescript --out-dir "$bindgen" --out-name shardfall "$wasm"
+	wasm-bindgen --target web --no-typescript "${names[@]}" --out-dir "$bindgen" --out-name shardfall "$wasm"
 	if $opt; then
 		# binaryen 108 (Ubuntu 24.04's) points wasm-bindgen's externref table export at the
 		# function table (a multi-table bug): the page then fails as it starts ("Table.grow():
@@ -96,6 +101,6 @@ if $single; then
 fi
 rm -rf "$out"
 mkdir -p "$out"
-wasm-bindgen --target web --no-typescript --out-dir "$out" --out-name shardfall "$wasm"
+wasm-bindgen --target web --no-typescript "${names[@]}" --out-dir "$out" --out-name shardfall "$wasm"
 cp web/index.html web/manifest.webmanifest "$out/"
 ls -la "$out"

@@ -7,7 +7,8 @@
 # target/hub/package/
 #   games/Grand-Theft-Freeway-BX.html          the game in one file with 52in1's head: the tags
 #                                              from content/freeway/hub.json, the session client,
-#                                              the line book and the fonts (build-gtf-web.sh)
+#                                              the line book and the fonts (build-gtf-web.sh;
+#                                              no function names: room for the translations)
 #   covers/grand-theft-freeway-bx/0..2.jpg     three 1920 x 1440 frames (gtf-hub-covers.sh)
 # target/hub/Grand-Theft-Freeway-BX-package.zip   the folder, zipped, to hand over
 #
@@ -36,7 +37,7 @@ file=Grand-Theft-Freeway-BX
 slug=grand-theft-freeway-bx
 pkg=target/hub/package
 mkdir -p target/hub/pages
-scripts/build-gtf-web.sh --hub content/freeway/hub.json --model "$model" --effort "$effort" --out "target/hub/pages/$file.html"
+scripts/build-gtf-web.sh --no-names --hub content/freeway/hub.json --model "$model" --effort "$effort" --out "target/hub/pages/$file.html"
 cargo build -q --locked -p gtf_app --bin gtf
 rm -rf "$pkg"
 mkdir -p "$pkg/games" "$pkg/covers/$slug"
