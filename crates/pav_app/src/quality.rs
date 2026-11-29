@@ -56,6 +56,10 @@ impl Quality {
                 v.halos = 0.0;
                 v.bloom = 0.0;
                 v.distortion = false;
+                if software {
+                    // A CPU renderer's outlines read every MSAA sample around every pixel.
+                    v.outlines = false;
+                }
             }
         }
     }
@@ -89,9 +93,10 @@ impl Scaler {
         let resolved = q.resolve(touch, software);
         let pixels = (size.0 as f32 * size.1 as f32).max(1.0);
         // At most this many megapixels (High: on a touch screen, two device pixels to a point
-        // at most; a desktop draws every pixel, as it always has; a software renderer a quarter).
+        // at most; a desktop draws every pixel, as it always has; a software renderer a tenth:
+        // on SwiftShader that halves a frame of the city, about 4 s to 2.6 s at 960 x 600).
         let (base, lights) = match resolved {
-            Quality::Low if software && q == Quality::Auto => ((0.25e6 / pixels).sqrt(), 0),
+            Quality::Low if software && q == Quality::Auto => ((0.1e6 / pixels).sqrt(), 0),
             Quality::Low => ((0.5e6 / pixels).sqrt(), 0),
             Quality::Medium => ((1.0e6 / pixels).sqrt(), 1),
             _ if touch => (2.0 / dpr.max(1.0), pav_render::shadows::MAX_SHADOW_LIGHTS),
@@ -136,9 +141,9 @@ mod tests {
         // A 1600x900 desktop window: full resolution, every shadow (at any display scaling).
         assert_eq!(s.update(Quality::Auto, false, false, 16.0, (1600, 900), 1.0), (1.0, pav_render::shadows::MAX_SHADOW_LIGHTS));
         assert_eq!(s.update(Quality::Auto, false, false, 16.0, (3840, 2160), 3.0).0, 1.0);
-        // A software renderer: a quarter of a megapixel, no shadowed lamps.
+        // A software renderer: a tenth of a megapixel, no shadowed lamps.
         let (k, lights) = Scaler::default().update(Quality::Auto, false, true, 16.0, (960, 540), 1.0);
-        assert!((0.65..0.72).contains(&k) && lights == 0, "{k} {lights}");
+        assert!((0.42..0.46).contains(&k) && lights == 0, "{k} {lights}");
         // A phone held sideways (2532x1170 device pixels): about a megapixel, one shadow.
         let (k, lights) = s.update(Quality::Auto, true, false, 16.0, (2532, 1170), 3.0);
         assert!((0.55..0.6).contains(&k), "{k}");
@@ -158,8 +163,12 @@ mod tests {
         assert_eq!((v.gi, v.material_detail), (0.5, MaterialDetail::Full));
         Quality::Auto.trim(true, false, &mut v);
         assert_eq!((v.gi, v.material_detail), (0.0, MaterialDetail::FirstLayer));
-        let mut v = pav_view::ViewSettings { bloom: 0.5, ..Default::default() };
+        let mut v = pav_view::ViewSettings { bloom: 0.5, outlines: true, ..Default::default() };
         Quality::Auto.trim(false, true, &mut v);
         assert_eq!(v.bloom, 0.0, "a software renderer draws Low");
+        assert!(!v.outlines, "and without outlines");
+        let mut v = pav_view::ViewSettings { outlines: true, ..Default::default() };
+        Quality::Low.trim(false, false, &mut v);
+        assert!(v.outlines, "Low on a GPU keeps them");
     }
 }
