@@ -7,8 +7,8 @@
 #   --out PATH, --icon FILE for an SVG or PNG emblem). --lines and --fonts carry the game's line book and fonts for its languages (Shardfall's
 #   by default: `pav lines`, assets/fonts); --hub FILE, --session-mode MODE, --model NAME and --effort
 #   LEVEL make the AI Hub's page (docs/AI_HUB.md).
-# --wasm-opt runs binaryen's `wasm-opt -Oz` on the wasm first (a fifth off the wasm, about a tenth
-#   off the gzipped page; two minutes on four cores): the pages for 52in1 and dist/ use it.
+# --wasm-opt runs binaryen's `wasm-opt -Oz` on the wasm first (a fifth off the wasm, a fifteenth off
+#   the gzipped page; two minutes on four cores). It needs a binaryen newer than 108 (below).
 # --package NAME --bin NAME build another app binary (default: pav_app's shardfall), e.g. a game
 #   built on the engine (scripts/build-gtf-web.sh); the JS glue keeps the name shardfall.js inside.
 # Needs: rustup target add wasm32-unknown-unknown
@@ -62,6 +62,14 @@ if $single; then
 	trap 'rm -rf "$bindgen"' EXIT
 	wasm-bindgen --target web --no-typescript --out-dir "$bindgen" --out-name shardfall "$wasm"
 	if $opt; then
+		# binaryen 108 (Ubuntu 24.04's) points wasm-bindgen's externref table export at the
+		# function table (a multi-table bug): the page then fails as it starts ("Table.grow():
+		# failed to grow table by 4"). Newer releases are untested here.
+		v=$(wasm-opt --version | grep -o '[0-9]\+' | head -1)
+		if ((v <= 108)); then
+			echo "build-web.sh: --wasm-opt needs binaryen newer than $v (it breaks wasm-bindgen's externref table)" >&2
+			exit 2
+		fi
 		before=$(stat -c %s "$bindgen/shardfall_bg.wasm")
 		# (Only the features the module uses: with --all-features binaryen may write encodings
 		# browsers reject, e.g. its pre-standard GC types in binaryen 108.)

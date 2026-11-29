@@ -38,7 +38,7 @@ file=Grand-Theft-Freeway-BX
 slug=grand-theft-freeway-bx
 pkg=target/hub/package
 mkdir -p target/hub/pages
-scripts/build-gtf-web.sh --wasm-opt --hub content/freeway/hub.json --model "$model" --effort "$effort" --out "target/hub/pages/$file.html"
+scripts/build-gtf-web.sh --hub content/freeway/hub.json --model "$model" --effort "$effort" --out "target/hub/pages/$file.html"
 old_covers=$(mktemp -d)
 trap 'rm -rf "$old_covers"' EXIT
 [[ -d $pkg/covers/$slug ]] && cp -r "$pkg/covers/$slug/." "$old_covers/"
