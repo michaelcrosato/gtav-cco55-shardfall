@@ -22,7 +22,7 @@ builds the game for the browser and packs one self-contained page (`scripts/pack
 - `hub:model` and `hub:effort` from the command line: the model that wrote the build and the
   effort it ran at, as its maker names them, never written into the repository;
 - the emblem (`content/freeway/emblem.svg`, a Route 404 shield over a sunset road) as the icon;
-- the `game-lines` block (`gtf lines`: the line book, 842 lines, about 24,400 characters of
+- the `game-lines` block (`gtf lines`: the line book, 882 lines, about 25,000 characters of
   English) with `<html lang="en">`, then the fonts for every script the hub translates into
   (`assets/fonts`, OFL) as `font-NAME` blocks.
 
