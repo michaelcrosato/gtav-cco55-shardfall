@@ -13,7 +13,7 @@
     "third-person",
     "gamepad"
   ],
-  "controls": "WASD to move or drive; mouse to look; click to fire; F to enter or leave a car; Space to jump or handbrake; Shift to sprint; M for the map; Esc to pause",
+  "controls": "WASD to move or drive; mouse to look; click to fire; F to take a car; Space to jump or handbrake; Shift to sprint; M for the map; Esc to pause; gamepad to play",
   "harness": "Claude Code",
   "source": "Grand Theft Auto V",
   "series": "Grand Theft Auto",
