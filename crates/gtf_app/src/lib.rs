@@ -15,6 +15,8 @@ pub fn app_config() -> pav_app::AppConfig {
         sound_bank: Some(SOUNDS),
         // The game opens on its own title, not the engine's plaza.
         plaza_start: false,
+        // (U3 gives the game its own line book here.)
+        lines: None,
     }
 }
 

@@ -10,13 +10,17 @@ use pav_core::lines;
 
 /// Reads the page's translations and chooses the language. Returns its code.
 pub fn init(asked: &str, prefs: &crate::save::Prefs) -> String {
-    pav_core::arpg::lines::install();
+    match crate::config::get().lines {
+        Some(book) => lines::set_source(book),
+        None => pav_core::arpg::lines::install(),
+    }
     lines::set_control_label(lines::keyboard_label);
     if let Some(t) = crate::platform::page_block("game-translations") {
         lines::set_translations(&t);
     }
+    // Natively, translations beside the executable (`<stem>_translations.json`).
     #[cfg(not(target_arch = "wasm32"))]
-    if let Ok(t) = std::fs::read_to_string(crate::boot::exe_dir().join("shardfall_translations.json")) {
+    if let Ok(t) = std::fs::read_to_string(crate::boot::exe_dir().join(crate::config::get().file("_translations.json"))) {
         lines::set_translations(&t);
     }
     let mut wanted = Vec::new();
