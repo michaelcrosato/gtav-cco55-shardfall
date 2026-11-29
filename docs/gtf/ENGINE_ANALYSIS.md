@@ -130,8 +130,10 @@ each to be re-cut on upstream's current code:
 3. **E15**, the hub round for hook games (`23d76c7`), with the DualSense extras and the player's
    volumes for hook games (`4701266`), the rumble in the browser (`bbb109f`) and
    `hub_session.mjs --page --slug` (`ce6f47b`).
-4. The catalogue fix (`aabc6ab`).
-5. `Gfx::software`, Auto → Low quality on a software GPU and the `?perf=1` line (M9 commits).
+4. The catalogue fix (`aabc6ab`), and the page latching a pad press between two slow frames
+   (`c303b74`): with it 52in1's `hub-check --settings` passes on a software GPU.
+5. `Gfx::software`, Auto → Low quality on a software GPU and the `?perf=1` line (M9 commits),
+   now a tenth of a megapixel without outlines there (`2dbbf2a`).
 6. The gamma-correct capture overlay (`OVERLAY_FORMAT`).
 7. The E8 sound bank (`b5de689`, `63c64c0`).
 8. The E7 renderer work (`367da03`, `1667b10`); `docs/gtf/patches/cloud_through.patch` still
