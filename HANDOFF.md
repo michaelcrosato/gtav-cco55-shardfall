@@ -30,6 +30,8 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
 - **On 52in1.com since 2026-11-29** (52in1 `3ef2a077`, at the owner's word): imported with
   `pnpm ingest`, translated into the first nine languages (Sonnet 5.5 at medium), deployed.
   A new build goes on the same way (`docs/gtf/HUB.md`, *The package*).
+- **In `main` since 2026-11-29** (PR #3, merged at the owner's word): the next session starts
+  from `main`.
 - **Next, the owner's:** `pnpm strips:upload` in 52in1 for the covers' big frames (needs
   wrangler), whether the game joins a hand-picked shelf, and the offer upstream
   (`docs/gtf/ENGINE_ANALYSIS.md` §6b; PLAN.md §10.6).
