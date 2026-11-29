@@ -1283,3 +1283,6 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
     shown; the phone without its holder in Contacts; Paloma Customs named from the book;
     Arabic on the kit's baseline; a round's crook kept and pockets emptied; the hospital bill
     capped; the activities offered in a round; the covers taken by the game with its bots.
+  - **A slip:** the rebuilt `dist/GrandTheftFreeway-BX.html` went into `021cbda` with the docs
+    (its own `build:` commit was skipped when `git add` warned that `dist/` is ignored, though
+    the file is tracked); left as it is rather than rewriting pushed history.
