@@ -785,23 +785,51 @@ pub fn fake_line(lang: &str, line: &str, max: Option<u32>) -> String {
         .join("\n")
 }
 
-/// Text and `{tags}` alternately (even = text, odd = tag).
+/// Text and tags alternately (even = text, odd = tag): `{blanks}`, and a game's light markup
+/// between tildes (`~y~`, `~btn:r2~`: lowercase letters, digits, `_` and `:`), which a test
+/// language keeps as written.
 fn split_tags(line: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut rest = line;
     loop {
-        match (rest.find('{'), rest.find('}')) {
-            (Some(a), Some(b)) if b > a && !rest[a + 1..b].contains('{') => {
+        let brace = match (rest.find('{'), rest.find('}')) {
+            (Some(a), Some(b)) if b > a && !rest[a + 1..b].contains('{') => Some((a, b)),
+            _ => None,
+        };
+        let tilde = markup_at(rest);
+        let next = match (brace, tilde) {
+            (Some(b), Some(t)) => Some(if t.0 < b.0 { t } else { b }),
+            (b, t) => b.or(t),
+        };
+        match next {
+            Some((a, b)) => {
                 out.push(&rest[..a]);
                 out.push(&rest[a..=b]);
                 rest = &rest[b + 1..];
             }
-            _ => {
+            None => {
                 out.push(rest);
                 return out;
             }
         }
     }
+}
+
+/// The first `~markup~` token in `s`: its first and last byte.
+fn markup_at(s: &str) -> Option<(usize, usize)> {
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while let Some(off) = s[i..].find('~') {
+        let a = i + off;
+        let body =
+            bytes[a + 1..].iter().take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || **c == b'_' || **c == b':');
+        let n = body.count();
+        if n > 0 && bytes.get(a + 1 + n) == Some(&b'~') {
+            return Some((a, a + 1 + n));
+        }
+        i = a + 1;
+    }
+    None
 }
 
 /// For drawing a right-to-left line with a shaper that lays a whole run out right to left
@@ -904,6 +932,12 @@ mod tests {
         assert!(zh.contains("{player}") && !zh.contains(' ') && zh.contains('，'));
         let ar = fake_line("ar-XB", "Hi {n}", None);
         assert!(ar.contains("{n}") && ar.chars().next().is_some_and(|c| ('\u{0600}'..='\u{06FF}').contains(&c)));
+        // A game's markup between tildes stays as written; a lone tilde is text.
+        let marked = fake_line("en-XA", "Get in the ~y~car~s~ and hold ~btn:r2~ ~ go", None);
+        assert!(marked.starts_with("[Gét íñ thé ~y~çár~s~ áñd hóld ~btn:r2~ ~ gó"), "{marked}");
+        let zh = fake_line("zh-XC", "Press ~btn:south~ to jump", None);
+        assert!(zh.contains("~btn:south~") && !zh.contains("Press"), "{zh}");
+        assert_eq!(split_tags("~Y~ ~~ a~b"), vec!["~Y~ ~~ a~b"]);
     }
 
     #[test]
