@@ -428,11 +428,12 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
 | Row | State | Evidence |
 |---|---|---|
 | U0 baseline | ✔ | `out/u0/` from a release `gtf` built before the merge: `perf view=all split=true` all 37 views within budget (worst frame build 2.23 ms civic_garage, worst tick 1.80 ms sppd_central; `perf-summary.tsv`); `scripts/gtf-shots.sh` 60 captures (the gallery's ten pages, title and menu, live on foot, roam, three stars, gun store, phone, the pause menu's five tabs, m1's opening, the 37 reference views), looked at as contact sheets (`sheet_0-3.png`); bots on seeds 1–5: the 12 story and activity suites, the 3 street activities and the ignored activity suite pass, the three-star evasion test passes; soaks traffic, peds, roam and attract 600 s each `ok` |
-| A1 Engine | | |
-| A2 Checks | | |
-| A3 Upstream's behaviour | | |
-| A4 The game unchanged | | |
-| A5 Builds | | |
+| A1 Engine | ✔ | `d74f25e` merges `6e9202c` (`scripts/vendor-update.sh`: upstream `d199a74` over the vendored `0098196`) as its second parent, after `d8a3754` renamed our UI kit `pav_ui` → `pav_kit`; `docs/ENGINE_UPSTREAM.md` pins `d199a74`. §4.2 as decided (vehicles v2 kept, `!hook` guards, one `ui` tool, `plaza_start` in `AppConfig`). After the merge: the gearbox tests follow vehicles v2; a sleeping car with an idle driver no longer piles up impulses (`228d74f`, `12c82f2`); tool help trimmed to keep `tools/list` ≤ 48,000 (`37626ca`); two displaced doc comments (`2d4428d`); stunt ramps off the walk map (`57994e1`) |
+| A2 Checks | ✔ | `cargo fmt --check`, `scripts/check-wgsl.sh` (exit 0), workspace clippy `-D warnings` and wasm clippy (`pav_app`, `gtf_app`) clean; every crate's tests (`out/u1/tests-summary.txt`, `retest-summary.txt`): pav_core 341, pav_world 13, pav_ui 56, pav_kit 18, pav_view 49, pav_render 5, pav_audio 22, pav_app 38, pav_tools 133, gtf_game 174 passed, 0 failed (upstream's new suites included: coop, moments, game_ui, docs_limits) |
+| A3 Upstream's behaviour | ✔ | `pav play scene=starter bot=true seeds=3`: 3/3 won (17.1, 17.2, 14.6 s); the Pavilion plaza (its welcome card and stations), Emberwatch and level 2 (The Powder Keg) captured with Shardfall's HUD and looked at (`out/u1/upstream/`) |
+| A4 The game unchanged | ✔ | Bots on seeds 1–5 from release binaries: the 12 story and activity suites (141 s), the ignored activity suite, the 3 street activities (253 s), and the three-star evasion test (41 s, as U0) pass. `perf view=all split=true`: every view within budget; triangles and draw calls identical in all 37 views; totals −7% frame build, −5% tick. Ten views moved > 10% either way on sub-2 ms timings; re-measured paired with U0's binary (three runs each, `perf-pairs.tsv`), every frame build is within 10% (−14% to +7%), and every tick except freighter (+0.07 ms: 0.15 → 0.22) and pier_night (+0.08 ms, noisy runs), far inside the budget. Soaks traffic, peds, roam and attract 600 s `ok` (no stuck cars, NaN or falls; 1–2 AI crash sites, as U0). Replay tests pass. `scripts/gtf-shots.sh`: 59 of 60 captures pixel-identical to U0's; quay_dead_end differs by one distant pedestrian (the ramps now off the walk map; `out/u1/quay_compare.png`, looked at) |
+| U2 Platform | ✔ | Create + Options (52in1's bar) masked until both are released: lifting Create first no longer presses Options, i.e. the pause menu (`efb31e1`, a test); the touchpad's press reaches the game's pad state (the map); upstream's any-pad remap is in the shared page shell; `pad_fx` stays off for hook games (the game's own rumble) |
+| A5 Builds | ✔ | From a worktree at `23d76c7` (the merge, its fixes, E15): the web page (14.8 MB; wasm 37.5 MB, 11.0 MB gzipped) passes `web-check.mjs` on SwiftShader: desktop boots in 2.2 s, the title at 168 s, the attract loop after its idle at 804 s, Space back to the title (958 s in all); phone (844×390, touch) goes straight into the attract loop, a tap leaves it playing (`attract: a touch; the loop plays on`), the dock fight next; no panic (`out/u1/web-desktop/`, `web-mobile/`, looked at). The Windows build (`scripts/build-windows.sh`, 16 min cold) boots under Wine: `shardfall.exe` (`scripts/smoke-windows.sh`) and `grand_theft_freeway.exe`, which reaches the title at 3.3 s and the attract loop at 13 s (`out/u1/smoke-gtf/screen.png`, looked at) |
 | A6 Languages | | |
 | A7 Sessions | | |
 | A8 Moments | | |
@@ -1214,3 +1215,26 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
     - Today's page fails 52in1's catalogue checker with 10 errors: `<meta charset>` at byte
       1,958, no `hub:` tags, the icon `data:,`.
 
+- 2026-11-29 — The engine update (U1–U4 so far, `UPDATE_PLAN.md`), decided without escalating:
+  - **Upstream's gearbox tests** (kept by the merge) assumed upstream's torque gearbox; under
+    vehicles v2 the brake pedal reverses once stopped and reverse has half the push, so two tests
+    lift the brake before the stop and back up for longer. The car model is unchanged.
+  - **Fixes found on the way**: a sleeping car with an idle driver stays asleep only while
+    upright and dry (impulses had piled up on its body); stunt ramps are off the walk map
+    (pedestrians stood on the container ramp); Create + Options stay masked until let go; a hook
+    game's rumble reaches the pads in the browser (it was dropped); two displaced doc comments.
+  - **`tools/list` budget**: our merged args are paid for by shorter help for Shardfall's ARPG
+    tools; `capture hud=` stays an alias of `ui=` without a schema entry.
+  - **Perf**: freighter and pier_night tick 0.07–0.08 ms slower than U0 (paired runs), far inside
+    the budget; accepted rather than chased.
+  - **The line book is several files**: `content/freeway/lines.toml` holds the language, the
+    names and the brief; `content/freeway/lines/<area>.toml` the hand-written lines (four agents
+    worked on areas at once); lines from data are made by each data module's `add_lines`. The
+    game gives text in reading order (`tr!` = `lines::logical`) and the UI kit does the
+    right-to-left layout, so markup (`~y~`, `~btn:r2~`) survives every language.
+  - **E15 names a round by its scene** (`<key>/round/<mode>/<seat>`, `<key>/moment/<id>`), so
+    replays, rewind, reset and the tools work unchanged; ghosts are tinted copies of the objects
+    the game names (a hero, a car), so no new view type was needed. The starter game is E15's
+    second implementation and its tests.
+  - **`wasm-opt -Oz` is opt-in** (`build-web.sh --wasm-opt`): 37.5 → 28.5 MB raw but only 11.0 →
+    10.2 MB gzipped, for eight minutes of build; the 52in1 package and `dist/` use it.
