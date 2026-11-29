@@ -237,9 +237,41 @@
       return { id: p.id, index: p.index, connected: p.connected, timestamp: p.timestamp, mapping: 'standard',
                axes: Array.from(p.axes).slice(0, 4), buttons, vibrationActuator: p.vibrationActuator };
     };
+    const standard = () => Array.from(raw(), (p) => (p && p.mapping !== 'standard' ? asStandard(p) : p));
+    // A tap between two frames: the game reads the pads once a frame, and on a slow machine (a
+    // software GPU draws a frame every few seconds) a tap is over before the next read. The pads
+    // are also read every 16 ms, and a button that went down since the last frame reads as down
+    // in the next: every read in that frame's task sees it (the touchpad's, the game's), and the
+    // task after starts afresh. So no press is lost however slow the frames.
+    const latched = new Map();
+    let clearing = false;
+    const sample = () => {
+      for (const p of standard()) {
+        if (!p) continue;
+        const down = latched.get(p.index) || new Set();
+        p.buttons.forEach((b, i) => b && b.pressed && down.add(i));
+        latched.set(p.index, down);
+      }
+    };
+    setInterval(sample, 16);
     Object.defineProperty(navigator, 'getGamepads', {
       configurable: true,
-      value: () => Array.from(raw(), (p) => (p && p.mapping !== 'standard' ? asStandard(p) : p)),
+      value: () => {
+        sample();
+        if (!clearing) {
+          clearing = true;
+          setTimeout(() => { latched.clear(); clearing = false; }, 0);
+        }
+        return standard().map((p) => {
+          const down = p && latched.get(p.index);
+          if (!down || !down.size) return p;
+          if (p.buttons.every((b, i) => !down.has(i) || (b && b.pressed))) return p;
+          const on = { pressed: true, touched: true, value: 1 };
+          return { id: p.id, index: p.index, connected: p.connected, timestamp: p.timestamp, mapping: p.mapping,
+                   axes: p.axes, buttons: Array.from(p.buttons, (b, i) => (down.has(i) && !(b && b.pressed) ? on : b)),
+                   vibrationActuator: p.vibrationActuator };
+        });
+      },
     });
   })();
 
