@@ -801,10 +801,12 @@ impl Cx<'_> {
                 let top = if hi > lo { lo + (hi - lo) * 0.35 } else { hi };
                 self.menu_list(m, pos2(sc.center().x, top), self.px(600.0), true);
             } else if let Some(p) = &t.prompt {
-                // Breathes once a second (UI time).
+                // Breathes once a second (UI time). Kept inside the safe area: upright with the
+                // on-screen controller, that ends above the pad.
                 let a = 0.55 + 0.45 * (self.time * std::f32::consts::TAU * 0.5).cos().abs();
+                let y = (sc.top() + sc.height() * 0.78).min(self.safe.bottom() - self.px(60.0));
                 self.faded(a).spaced_text(
-                    pos2(sc.center().x, sc.top() + sc.height() * 0.78),
+                    pos2(sc.center().x, y),
                     Align2::CENTER_CENTER,
                     &p.to_uppercase(),
                     self.bold(size::ITEM),
