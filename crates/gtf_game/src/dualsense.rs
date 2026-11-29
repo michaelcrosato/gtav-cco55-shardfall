@@ -3,14 +3,18 @@
 //! 52in1 and only while the player allows each. Every one adds to a control that works on any pad.
 //!
 //! - **The light bar**: the crook's own colour (Dez's, Mack's, Roxy's); police red and blue, in
-//!   turn, at three stars or more; a dark red while wasted or busted.
+//!   turn, at three stars or more; a dark red while wasted or busted. On the title and the other
+//!   front pages, and in the attract loop, nobody is playing: the light goes back to 52in1, which
+//!   glows it from the page's `theme-color`.
 //! - **Adaptive triggers**: at the wheel R2 (the throttle) pushes back lightly and L2 (the brake)
-//!   firmly; on foot with a gun, R2 gives way like a trigger's break. Menus and pauses let both go.
+//!   firmly; on foot with a gun, R2 gives way like a trigger's break. Every page but play lets
+//!   both go.
 //! - Haptics are the game's rumbles (`AppRequests::vibrate`); the touchpad's press is the map.
 
 use pav_core::present::PadExtras;
 
 use crate::Freeway;
+use crate::frontend::Page;
 
 /// The throttle's push, the brake's, and a gun's trigger (52in1's effects).
 const THROTTLE: &str = r#"{"kind":"resist","from":0.05,"strength":0.25}"#;
@@ -21,8 +25,13 @@ const GUN: &str = r#"{"kind":"weapon","from":0.3,"to":0.55,"strength":0.6}"#;
 const POLICE: [&str; 2] = ["#ff2a14", "#2a5bff"];
 
 impl Freeway {
-    /// What the light bar and the triggers say now. `menu`: a menu or pause is up.
-    pub(crate) fn pad_extras(&self, menu: bool) -> PadExtras {
+    /// What the light bar and the triggers say now, on this page.
+    pub(crate) fn pad_extras(&self, page: Page) -> PadExtras {
+        if !matches!(page, Page::Play | Page::Pause) {
+            // The title, the menus before play, the loading cards and the attract loop: the light
+            // back to the hub, both triggers let go.
+            return PadExtras::default();
+        }
         let light = if !self.fate.alive() {
             "#3a0606".to_string()
         } else if self.heat.stars >= 3 {
@@ -30,7 +39,7 @@ impl Freeway {
         } else {
             self.crew_color()
         };
-        if menu {
+        if page == Page::Pause {
             return PadExtras { light, ..Default::default() };
         }
         let (left, right) = if self.drive.vehicle().is_some() {

@@ -74,6 +74,7 @@ fn boot_title_menu_and_into_free_roam() {
     let p = present(&mut s);
     assert_eq!(p.ui.screen.as_ref().unwrap().title, "GRAND THEFT FREEWAY");
     assert!(p.camera.is_some() && p.view.is_some() && p.map.is_some());
+    assert_eq!(p.app.pad, Default::default(), "the title gives a DualSense's light back to 52in1");
     idle(&mut s, 30);
     s.step(&press(pad::SOUTH));
     assert_eq!(page(&s), Page::Main, "any button opens the menu");
@@ -93,6 +94,7 @@ fn boot_title_menu_and_into_free_roam() {
     assert!(p.ui.screen.is_none() && p.ui.hud.is_some(), "the HUD replaces the menus");
     assert!(p.app.mouse_look, "free roam holds the pointer for mouse look");
     assert_eq!(p.app.keys.as_ref().unwrap().name, "foot");
+    assert!(p.app.pad.light.starts_with('#'), "play lights it in the crook's colour: {:?}", p.app.pad);
 }
 
 #[test]

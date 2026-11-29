@@ -2101,7 +2101,7 @@ impl Game for Freeway {
                 mouse_look: !menu && !self.wheel_open() && !self.radio_wheel_open(),
                 // (Until the player changes a setting the host keeps its own: phones and tablets
                 // start at Medium with dynamic resolution.)
-                pad: self.pad_extras(menu),
+                pad: self.pad_extras(page),
                 display: (self.settings_serial > 0).then_some(pav_core::present::DisplayRequest {
                     serial: self.settings_serial,
                     fullscreen: self.settings.fullscreen,
