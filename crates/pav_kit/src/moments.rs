@@ -94,7 +94,8 @@ impl Cx<'_> {
     }
 
     /// The subtitle laid out: the speaker in their colour, then the words.
-    pub fn subtitle_layout(&self, s: &Subtitle) -> crate::markup::Rich {
+    /// A subtitle laid out, wrapped inside `room` (between the bottom corners).
+    pub fn subtitle_layout(&self, s: &Subtitle, room: f32) -> crate::markup::Rich {
         let speaker_col = s.color.map(linear).unwrap_or(color::ACCENT);
         let lead = s.speaker.as_ref().map(|n| format!("{}: ", n.to_uppercase()));
         self.rich_prefixed(
@@ -102,7 +103,7 @@ impl Cx<'_> {
             &s.text,
             self.bold(size::LABEL * self.subtitle_scale),
             color::TEXT,
-            Some(self.px(SUBTITLE_WRAP)),
+            Some(self.px(SUBTITLE_WRAP).min(room)),
         )
     }
 
@@ -123,6 +124,7 @@ impl Cx<'_> {
     pub fn prompts(&self, prompts: &[Prompt], layout: &mut Layout) {
         for pr in prompts.iter().rev() {
             let r = self.prompt_pill(pr, pos2(layout.br_right, layout.br_bottom), Align2::RIGHT_BOTTOM, self.px(62.0));
+            self.bottom_right(layout, r.left(), r.top());
             layout.br_bottom = r.top() - self.px(10.0);
         }
     }

@@ -12,7 +12,9 @@ use crate::theme::{color, linear, size};
 
 impl Cx<'_> {
     /// The radar, vitals and crosshair (things with fixed places).
-    pub fn hud_fixed(&self, hud: &Hud, tex: Option<MapTex>) {
+    /// The fixed corners: the minimap with the vitals under it (bottom left), the crosshair.
+    /// Returns the bottom-left stack's right edge.
+    pub fn hud_fixed(&self, hud: &Hud, tex: Option<MapTex>) -> f32 {
         let (mw, mh) = (self.px(380.0), self.px(236.0));
         let vitals_h = self.px(26.0);
         let gap = self.px(8.0);
@@ -29,6 +31,7 @@ impl Cx<'_> {
         if let Some(c) = &hud.crosshair {
             self.crosshair(c);
         }
+        if hud.vitals.is_some() || hud.minimap.is_some() { self.safe.left() + mw } else { self.safe.left() }
     }
 
     /// Money, stars and weapon down the right column.
@@ -146,10 +149,11 @@ impl Cx<'_> {
         rect.bottom()
     }
 
-    /// The objective line, bottom centre, its last row ending at `bottom`.
-    pub fn objective(&self, text: &str, bottom: f32) {
+    /// The objective line, bottom centre, its last row ending at `bottom`, wrapped inside
+    /// `room` (between the bottom corners: `Layout::centre_room`).
+    pub fn objective(&self, text: &str, bottom: f32, room: f32) {
         let font = self.bold(34.0);
-        let wrap = self.px(1100.0);
+        let wrap = self.px(1100.0).min(room);
         let rich = self.rich(text, font, color::TEXT, Some(wrap));
         let top = bottom - rich.size.y;
         self.paint_rich(&rich, pos2(self.screen.center().x - wrap * 0.5, top), wrap, Align::Center, Fx::Shadow);
@@ -161,28 +165,47 @@ impl Cx<'_> {
         let c = self.faded(t);
         let right = layout.br_right;
         let mut y = layout.br_bottom;
+        let mut left = right;
+        // The card keeps right of the narrowest centred line (`Layout::centre_room`'s 480), so
+        // the objective and the subtitles fit beside it: on a narrow screen it wraps more rows.
+        let corner = (right - self.screen.center().x - self.px(240.0 + 24.0)).max(self.px(200.0));
         c.moved(vec2((1.0 - t) * self.px(40.0), 0.0), |c| {
             if let Some(song) = &v.song {
                 // A song, or a DJ's line: wrapped, so a long one stays in the corner.
-                let wrap = self.px(620.0);
+                let wrap = self.px(620.0).min(corner);
                 let rich = c.rich(song, self.ui(size::BODY), color::TEXT_DIM, Some(wrap));
                 let top = y - rich.size.y;
-                c.paint_rich(&rich, pos2(right - wrap, top), wrap, Align::Max, Fx::Shadow);
+                // (The corner's lines hug its right edge in either direction: `paint_rich` reads
+                // its alignment by the reading direction, so a right-to-left one asks for start.)
+                let hug = if pav_core::lines::rtl() { Align::Min } else { Align::Max };
+                c.paint_rich(&rich, pos2(right - wrap, top), wrap, hug, Fx::Shadow);
+                left = left.min(right - rich.size.x);
                 y = top - self.px(12.0);
             }
             // (Names keep to the corner, as wide as a song's line: a long one in another language
             // would run into the objective.)
-            let wide = self.px(620.0);
+            let wide = self.px(620.0).min(corner);
             if let Some(st) = &v.station {
                 let (st, font) = c.fit_shrink(&st.to_uppercase(), &self.bold(size::LABEL), wide);
                 let r = c.text(pos2(right, y), Align2::RIGHT_BOTTOM, st, font, color::ACCENT, Fx::Shadow);
+                left = left.min(r.left());
                 y = r.top() - self.px(12.0);
             }
             let (name, font) = c.fit_shrink(&v.name.to_uppercase(), &self.display(size::HEADING), wide);
             let r = c.text(pos2(right, y), Align2::RIGHT_BOTTOM, name, font, color::TEXT, Fx::Outline);
+            left = left.min(r.left());
             y = r.top();
         });
+        self.bottom_right(layout, left, y);
         layout.br_bottom = y - self.px(26.0);
+    }
+
+    /// The bottom-right stack has drawn down to `top` from the bottom, as far left as `left`:
+    /// the centred lines keep clear of it where it reaches the bottom band.
+    pub(crate) fn bottom_right(&self, layout: &mut Layout, left: f32, top: f32) {
+        if top > self.safe.bottom() - self.px(Layout::BAND) {
+            layout.br_left = layout.br_left.min(left);
+        }
     }
 
     pub fn timer(&self, t: &TimerHud, layout: &mut Layout) {
@@ -217,6 +240,7 @@ impl Cx<'_> {
                 color::WARNING,
             );
         }
+        self.bottom_right(layout, rect.left(), rect.top());
         layout.br_bottom = rect.top() - self.px(10.0);
     }
 
@@ -237,6 +261,7 @@ impl Cx<'_> {
         let bar =
             Rect::from_min_size(pos2(rect.left() + pad, rect.bottom() - pad - self.px(12.0)), vec2(w - pad * 2.0, self.px(12.0)));
         self.bar(bar, m.value, linear(m.color));
+        self.bottom_right(layout, rect.left(), rect.top());
         layout.br_bottom = rect.top() - self.px(10.0);
     }
 

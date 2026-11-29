@@ -145,6 +145,24 @@ pub(crate) struct Layout {
     pub bottom_center: f32,
     /// The top-left column (perf, help): next free top.
     pub top_left: f32,
+    /// The bottom corners as far as the centred lines (the objective, the subtitles) go: the
+    /// bottom-left stack's right edge (minimap, vitals) and the bottom-right stack's left edge
+    /// (vehicle card, prompts, timer, meters, the phone). The lines wrap inside the room between.
+    pub bl_right: f32,
+    pub br_left: f32,
+}
+
+impl Layout {
+    /// How tall the bottom band is where the corners' stacks and the centred lines meet.
+    pub(crate) const BAND: f32 = 280.0;
+
+    /// The width the centred lines may wrap at: the room between the bottom corners, centred,
+    /// less a margin each side; never under 480 (on a narrow screen they stay readable).
+    pub(crate) fn centre_room(&self, cx: &Cx) -> f32 {
+        let c = cx.screen.center().x;
+        let half = (c - self.bl_right).min(self.br_left - c) - cx.px(24.0);
+        (half * 2.0).max(cx.px(480.0))
+    }
 }
 
 impl Ui {
@@ -207,12 +225,15 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
         br_bottom: safe.bottom(),
         bottom_center: safe.bottom() - cx.px(6.0),
         top_left: safe.top(),
+        bl_right: safe.left(),
+        br_left: safe.right(),
     };
     // Elements that move others: the phone takes the bottom right, the gear the top-right
     // corner, the perf readout the top-left one.
     let phone_rect = model.phone.as_ref().map(|_| cx.phone_rect());
     if let Some(r) = phone_rect {
         layout.br_right = r.left() - cx.px(28.0);
+        layout.br_left = layout.br_left.min(r.left());
     }
     if host.touch_gear {
         layout.right_y += cx.px(68.0 + 18.0);
@@ -222,7 +243,6 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
         let (t, b) = cx.cap(&cx.bold(theme::size::BODY));
         layout.top_left += (b - t) + cx.px(18.0);
     }
-    let subtitle = model.subtitle.as_ref().map(|s| cx.subtitle_layout(s));
 
     // World effects, then world-anchored markers.
     cx.overlay_under(&model.overlay);
@@ -239,7 +259,7 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
     // The HUD and play prompts.
     if let Some(hud) = &model.hud {
         let hc = cx.faded(hud.opacity);
-        hc.hud_fixed(hud, tex);
+        layout.bl_right = layout.bl_right.max(hc.hud_fixed(hud, tex));
         if let Some(v) = &hud.vehicle {
             hc.vehicle_card(v, &mut layout);
         }
@@ -254,10 +274,15 @@ fn draw_frame(cx: &Cx, model: &UiModel, host: &HostInfo, tex: Option<map::MapTex
             hc.meter(m, &mut layout);
         }
         hc.hud_right(hud, &mut layout);
-        if let Some(o) = &hud.objective {
-            let above = subtitle.as_ref().map_or(0.0, |s| s.size.y + cx.px(22.0));
-            hc.objective(o, layout.bottom_center - above);
-        }
+    }
+    // The subtitle and the objective, centred, wrap inside the room the bottom corners leave.
+    let room = layout.centre_room(cx);
+    let subtitle = model.subtitle.as_ref().map(|s| cx.subtitle_layout(s, room));
+    if let Some(hud) = &model.hud
+        && let Some(o) = &hud.objective
+    {
+        let above = subtitle.as_ref().map_or(0.0, |s| s.size.y + cx.px(22.0));
+        cx.faded(hud.opacity).objective(o, layout.bottom_center - above, room);
     }
     if let Some(h) = &model.help {
         cx.help(h, &mut layout);
