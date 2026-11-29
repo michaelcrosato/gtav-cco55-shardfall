@@ -7,8 +7,8 @@
 #   --out PATH, --icon FILE for an SVG or PNG emblem). --lines and --fonts carry the game's line book and fonts for its languages (Shardfall's
 #   by default: `pav lines`, assets/fonts); --hub FILE, --session-mode MODE, --model NAME and --effort
 #   LEVEL make the AI Hub's page (docs/AI_HUB.md).
-# --wasm-opt runs binaryen's `wasm-opt -Oz` on the wasm first (about a tenth off the gzipped page;
-#   eight minutes on four cores): the pages for 52in1 and dist/ use it.
+# --wasm-opt runs binaryen's `wasm-opt -Oz` on the wasm first (a fifth off the wasm, about a tenth
+#   off the gzipped page; two minutes on four cores): the pages for 52in1 and dist/ use it.
 # --package NAME --bin NAME build another app binary (default: pav_app's shardfall), e.g. a game
 #   built on the engine (scripts/build-gtf-web.sh); the JS glue keeps the name shardfall.js inside.
 # Needs: rustup target add wasm32-unknown-unknown
@@ -63,7 +63,13 @@ if $single; then
 	wasm-bindgen --target web --no-typescript --out-dir "$bindgen" --out-name shardfall "$wasm"
 	if $opt; then
 		before=$(stat -c %s "$bindgen/shardfall_bg.wasm")
-		wasm-opt -Oz --all-features "$bindgen/shardfall_bg.wasm" -o "$bindgen/opt.wasm"
+		# (Only the features the module uses: with --all-features binaryen may write encodings
+		# browsers reject, e.g. its pre-standard GC types in binaryen 108.)
+		wasm-opt -Oz --detect-features "$bindgen/shardfall_bg.wasm" -o "$bindgen/opt.wasm"
+		# A module the browser cannot compile is never packed (Node's V8 validates it).
+		if command -v node >/dev/null; then
+			node -e 'if (!WebAssembly.validate(require("fs").readFileSync(process.argv[1]))) { console.error("build-web.sh: wasm-opt wrote a module V8 rejects"); process.exit(1) }' "$bindgen/opt.wasm"
+		fi
 		mv "$bindgen/opt.wasm" "$bindgen/shardfall_bg.wasm"
 		echo "wasm-opt -Oz: $before -> $(stat -c %s "$bindgen/shardfall_bg.wasm") bytes"
 	fi
