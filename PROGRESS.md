@@ -1042,6 +1042,10 @@ whole at that commit and the page held against each:
   `/opt/node24` here), a push to its `main` (which deploys) and the Workers Builds check read
   through the Cloudflare API (GitHub's check runs are out of this session's tools). The hub's
   own `--lines` check, new on 52in1's main that morning, ran too.
+- 2026-11-29 (session 6) — **The owner chose to leave the goal's two flagged terms as they are**
+  (asked at 12:12 UTC): the game stays on 52in1 (`3ef2a077`), and `dist/GrandTheftFreeway-BX.html`
+  keeps its three commits on the branch, with no rewrite or force-push. The goal's stop check
+  will keep naming both until the goal is closed or edited.
 
 ## Open issues
 - **52in1 (2026-11-29):** the page ships without `wasm-opt` (binaryen 108 breaks it; a newer
