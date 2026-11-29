@@ -194,7 +194,10 @@ fn completion_reaches_100_with_everything_done() {
     assert!(game(&s).completion() < 1e-4, "a new game: 0%");
     let d = activities::def().unwrap();
     let g = game_mut(&mut s);
-    for m in gtf_game::missions::all().into_iter().filter(|m| m.district.is_empty()) {
+    // Everything the campaign offers: 52in1's moments are for its moment rounds alone.
+    for m in
+        gtf_game::missions::all().into_iter().filter(|m| m.district.is_empty() && !gtf_game::session::is_moment_mission(&m.key))
+    {
         let medal = (!m.medals.is_empty()).then_some(pav_core::present::Medal::Gold);
         g.missions.records.insert(m.key.clone(), gtf_game::missions::Record { passed: true, medal, best: Some(60.0), plays: 1 });
     }
@@ -204,4 +207,10 @@ fn completion_reaches_100_with_everything_done() {
         g.activities.done.insert(id);
     }
     assert!((g.completion() - 1.0).abs() < 1e-4, "everything done: 100%, not {}", g.completion());
+    let (done, of) = g.completion_parts().story_count;
+    assert_eq!(done, of, "every story mission counted is one the campaign offers");
+    assert!(
+        !gtf_game::missions::all().iter().any(|m| gtf_game::session::is_moment_mission(&m.key) && g.missions.passed(&m.key)),
+        "no moment was needed"
+    );
 }
