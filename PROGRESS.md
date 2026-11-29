@@ -28,8 +28,10 @@ resumed or compacted session reads first.
   (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
 - **Open issues** (below): the page ships without `wasm-opt` (binaryen 108); the old list
   (junction boxes, chaotic bot chases, the death camera by walls, no heat haze, opaque canopies).
-- **Branch / PR:** session 6 is in `main` (PR #3, merged at the owner's word on 2026-11-29 with a
-  merge commit, as PRs #1 and #2 were). The next session starts from `main`.
+- **Branch / PR:** session 6 is in `main` as one squashed commit (PR #3, merged at the owner's
+  word on 2026-11-29). Its 78 commits, whose hashes this file and the docs cite, stay on the
+  branch `claude/upbeat-ramanujan-w80k8n` and on PR #3 (Decisions). The next session starts
+  from `main`.
 
 ## Milestones (PLAN.md §9 has the full task lists and acceptance criteria)
 - [x] **M0 Bootstrap** — engine vendored; baseline tests; E1 registry, `pav_tools::cli`, `pav_app`
@@ -1047,11 +1049,16 @@ whole at that commit and the page held against each:
   (asked at 12:12 UTC): the game stays on 52in1 (`3ef2a077`), and `dist/GrandTheftFreeway-BX.html`
   keeps its three commits on the branch, with no rewrite or force-push. The goal's stop check
   will keep naming both until the goal is closed or edited.
-- 2026-11-29 (session 6) — **Session 6 goes into `main` at the owner's word, by a merge commit**
-  (as PRs #1 and #2 did), not a squash or a rebase: every commit this file and the docs cite
-  stays in `main`'s history, and the `engine:` commits stay apart for the offer upstream. The
-  owner cleared the goal (`/goal clear`) before asking, so its stop check no longer runs; the
-  PR's check-ins are cancelled.
+- 2026-11-29 (session 6) — **Session 6 goes into `main` at the owner's word, as one squashed
+  commit.** PRs #1 and #2 went in by merge commits, but the repository no longer allows them. A
+  rebase merge would replay the branch without its merge commit `d74f25e` (the engine update)
+  and the 24 conflicts resolved in it; a squash puts the branch's tree into `main` exactly. The
+  branch's 78 commits keep their hashes on `claude/upbeat-ramanujan-w80k8n`, kept for them, and
+  on PR #3 (`git fetch origin pull/3/head`): the hashes this file and the docs cite for session
+  6, and the `engine:` commits for the offer upstream, are found there. `main` gains one copy of
+  `dist/GrandTheftFreeway-BX.html` (the final one), not three. The owner cleared the goal
+  (`/goal clear`) before asking, so its stop check no longer runs; the PR's check-ins are
+  cancelled.
 
 ## Open issues
 - **52in1 (2026-11-29):** the page ships without `wasm-opt` (binaryen 108 breaks it; a newer
@@ -1418,4 +1425,6 @@ whole at that commit and the page held against each:
     again on the page (`out/u9/`), and the game put on 52in1 at the owner's word (52in1
     `3ef2a077`, deployed).
   - **Into `main` (2026-11-29, from 12:30 UTC):** the owner cleared the goal and asked for this
-    branch to be merged; PR #3 was marked ready and merged with a merge commit.
+    branch to be merged. PR #3 was marked ready; GitHub refused a merge commit (the repository
+    no longer allows them), so it went in squashed. The old branch `claude/keen-cerf-g5vksy`
+    (PRs #1 and #2, all in `main`) could not be deleted: this session's git access refused it.
