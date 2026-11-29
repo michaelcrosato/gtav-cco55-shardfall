@@ -17,7 +17,8 @@ language = "en"
 names = [
     "Grand Theft Freeway-BX", "Paloma Bay", "Route 404", "Dez", "Dez Ortega", "Mack", "Mack Kincaid",
     "Roxy", "Roxy Vance", "SPPD", "SPNN", "Freeway FM", "Westside", "K-SURF", "Radio Sol", "Smooth",
-    "Okami Kaze", "Pretzel", "Pavilion", "52in1",
+    "Okami Kaze", "Pretzel", "Pavilion", "52in1", "Tarmac Tina", "MC Lowrider", "Wipeout Wendy",
+    "La Reina Rosa", "Velvet Vance", "Brock Hardwell", "Luxe Motors", "Gas-N-Grab", "LifeHakr",
 ]
 brief = """
 Grand Theft Freeway-BX is an open-world crime caper set in Paloma Bay, a sunny Californian coastal city cut through by Route 404, a freeway everyone hates. The player steals cars, takes on missions, outruns the police (the SPPD) and switches between three crooks who are planning one perfect job, the Freeway Job: Dez Ortega (a young repo man, quick and cocky, a man), Mack Kincaid (a retired getaway driver with a gravel voice, a man) and Roxy Vance (a sharp-tongued stunt driver, a woman).
@@ -25,6 +26,8 @@ Grand Theft Freeway-BX is an open-world crime caper set in Paloma Bay, a sunny C
 The tone is satire with a warm heart, in the spirit of crime-caper films: quick dialogue, deadpan jokes, parody brands and radio adverts, never cruel for its own sake. Characters speak casually and swear mildly at most; keep their voices distinct (Dez cocky, Mack dry and fatherly, Roxy blunt). Address the player with the familiar form of "you" where a language has one, as games usually do.
 
 Brands, radio stations, places and car models are made-up names (Okami Kaze, Fenwick, SPNN, Freeway FM, the Pretzel interchange): keep them as they are, as the names list says. Street signs and other words painted in the world stay in English. Objectives are short commands ("Get in the car."); keep them short, as they sit on the HUD.
+
+The radio: five music stations, each with a DJ who chats between songs (short, cheerful patter, light jokes about the traffic and the city; the line shows on the radio card), and SPNN, a news and talk station whose anchor, Brock Hardwell, reads satirical headlines deadpan and takes listeners' calls (subtitles). Its jokes are mostly about Route 404's traffic and the city's vanity: keep them deadpan. {title} and {artist} fill in a song's title and artist, which are names.
 
 Lines carry light markup that must stay exactly as written: ~y~, ~b~, ~r~, ~g~, ~o~ and ~p~ colour the words after them until ~s~ (a yellow car to get in, blue police), ~n~ breaks the line, and ~btn:r2~ (any ~btn:...~) draws a controller button. Move the markup with the words it colours. {blanks} are filled by the game: keep their names.
 
