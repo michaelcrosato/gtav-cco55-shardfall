@@ -7,7 +7,9 @@ usage: python3 -I scripts/pack_single_html.py BINDGEN_DIR [--title T] [--descrip
 BINDGEN_DIR is wasm-bindgen's output (shardfall.js, shardfall_bg.wasm); scripts/build-web.sh
 --single-file makes it and runs this. The page is web/index.html with the options written into
 its <title>, <meta name=description> and <meta name=theme-color> (left as they are when not
-given), --header's text as a comment at the top, the manifest link dropped, and, before
+given), --header's text as a comment after the head's tags (so <meta charset> stays within the
+first 1,024 bytes, as AI Hub Catalogue v1 asks), --icon's SVG or PNG as the icon (the engine's
+emblem by default), the manifest link dropped, and, before
 </body>, the gzipped wasm as base64 text, a loader that sets window.loadGame (index.html's
 script calls it when set) and the JS glue as an inline module script. The loader shows a progress line, bakes in --scene (used when the address
 names no room or scene) and unpacks with the browser's DecompressionStream. No blob: or data:
@@ -100,7 +102,8 @@ EMBLEM = (
 )
 ICON = "data:image/svg+xml," + urllib.parse.quote(EMBLEM, safe=" =:/'#")
 
-HUB_LIMITS = {"name": 40, "tagline": 60, "description": 200, "controls": 160, "goal": 60, "howto": 80, "model": 40, "harness": 40}
+HUB_LIMITS = {"name": 40, "tagline": 60, "description": 200, "controls": 160, "goal": 60, "howto": 80, "model": 40, "harness": 40,
+              "source": 60, "series": 60}
 EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra")
 
 
@@ -134,11 +137,14 @@ def hub_head(cfg, model, effort):
     moments = cfg.get("moments", [])
     if "moments" in words and len(moments) < 3:
         fail("hub multiplayer names moments: give at least three moments")
+    if "moments" in words and len(moments) < 5:
+        print("pack_single_html: a new submission needs at least five moments (a game on the wall before "
+              "2026-11-20 keeps playing with three or more)", file=sys.stderr)
     for m in moments:
         parts = m.split(" ", 3)
         if len(parts) != 4 or not re.fullmatch(r"[a-z0-9-]{1,24}", parts[0]) or parts[1] not in VERBS \
-                or not parts[2].isdigit() or not 3 <= int(parts[2]) <= 30 or len(parts[3]) > 60:
-            fail(f"hub moment '{m}': ID VERB SECONDS GOAL (id a-z0-9-, a protocol verb, 3-30 s, goal <= 60)")
+                or not parts[2].isdigit() or not 3 <= int(parts[2]) <= 60 or len(parts[3]) > 60:
+            fail(f"hub moment '{m}': ID VERB SECONDS GOAL (id a-z0-9-, a protocol verb, 3-60 s, goal <= 60)")
     extras = cfg.get("dualsense", [])
     for e in extras:
         if e not in DUALSENSE:
@@ -150,7 +156,8 @@ def hub_head(cfg, model, effort):
     tags = cfg["tags"]
     goals = cfg["goals"]
     checks = {"name": cfg["name"], "tagline": cfg["tagline"], "description": cfg["description"], "controls": cfg["controls"],
-              "howto": cfg["session_howto"], "model": model or "", "harness": cfg["harness"]}
+              "howto": cfg["session_howto"], "model": model or "", "harness": cfg["harness"],
+              "source": cfg.get("source", ""), "series": cfg.get("series", "")}
     for key, value in checks.items():
         if len(value) > HUB_LIMITS[key]:
             fail(f"hub {key} is {len(value)} characters: at most {HUB_LIMITS[key]}")
@@ -175,6 +182,11 @@ def hub_head(cfg, model, effort):
     if effort:
         lines.append(meta("hub:effort", effort))
     lines += [meta("hub:harness", cfg["harness"]), meta("hub:session", 1)]
+    # A game based on another work: its English title with its number, and the series when it is
+    # named differently (AI Hub Catalogue v1). An original game gives neither.
+    for key in ("source", "series"):
+        if cfg.get(key):
+            lines.append(meta(f"hub:{key}", cfg[key]))
     if cfg.get("players"):
         lines.append(meta("hub:players", cfg["players"]))
     if together:
@@ -216,7 +228,8 @@ def main():
     ap.add_argument("--description", help="<meta name=description> (default: index.html's)")
     ap.add_argument("--theme-color", help="<meta name=theme-color> (default: index.html's)")
     ap.add_argument("--scene", help="start scene when the address names no room or scene (default: the game's)")
-    ap.add_argument("--header", type=pathlib.Path, help="a text file put at the top of the page as an HTML comment")
+    ap.add_argument("--header", type=pathlib.Path, help="a text file put in <head>, after the tags, as an HTML comment")
+    ap.add_argument("--icon", type=pathlib.Path, help="the page's icon: an SVG or PNG file (default: the engine's emblem)")
     ap.add_argument("--out", type=pathlib.Path, help="output file (default: target/web/<title>.html)")
     ap.add_argument("--lines", type=pathlib.Path, help="the game's line book (JSON, `pav lines out=`): the game-lines block")
     ap.add_argument("--fonts", type=pathlib.Path, help="folder of .ttf fonts to carry (assets/fonts)")
@@ -254,7 +267,9 @@ def main():
     if a.header is not None:
         # (A comment cannot hold "--": spaced apart, the text still reads.)
         text = a.header.read_text(encoding="utf-8").strip().replace("--", "- -")
-        page = replace_one(page, r"(?i)<!doctype html>\n", lambda m: f"{m[0]}<!--\n{text}\n-->\n", "<!doctype html>")
+        header = f"<!--\n{text}\n-->\n"
+    else:
+        header = ""
     # A manifest is another file to load: the single page goes without one.
     page = replace_one(page, r'[ \t]*<link rel="manifest"[^>]*>\n', lambda m: "", "manifest link")
     # The emblem is the icon; after it come the hub's tags and the line book, before any script.
@@ -280,7 +295,18 @@ def main():
         block = json.dumps(book, ensure_ascii=False, indent=1).replace("<", "\\u003c")
         page = replace_one(page, r'<html lang="[^"]*">', lambda m: f'<html lang="{html.escape(book["language"])}">', "<html lang>")
         after_icon += f'<script type="application/json" id="game-lines">\n{block}\n</script>\n'
-    page = replace_one(page, r'<link rel="icon" href="[^"]*">\n', lambda m: f'<link rel="icon" href="{ICON}">\n' + after_icon, "icon link")
+    icon = ICON
+    if a.icon is not None:
+        data = a.icon.read_bytes()
+        if a.icon.suffix.lower() == ".svg":
+            icon = "data:image/svg+xml," + urllib.parse.quote(data.decode("utf-8").strip(), safe=" =:/'#")
+        elif a.icon.suffix.lower() == ".png":
+            icon = "data:image/png;base64," + base64.b64encode(data).decode()
+        else:
+            fail(f"--icon {a.icon}: an .svg or .png file")
+        if len(icon) > 32 * 1024:
+            fail(f"--icon {a.icon}: {len(icon)} bytes as a data URI; the hub takes at most 32 KB")
+    page = replace_one(page, r'<link rel="icon" href="[^"]*">\n', lambda m: f'<link rel="icon" href="{icon}">\n' + after_icon + header, "icon link")
 
     wasm = wasm_path.read_bytes()
     packed = gzip.compress(wasm, compresslevel=9, mtime=0)
