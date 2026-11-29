@@ -1,0 +1,31 @@
+# The 52in1 moment freeway-gap (jump, 25 s; crates/gtf_game/src/session.rs): opened straight
+# into, in an Okami Kaze on the closed Harbor Spur, its broken end ahead. Won landing on the
+# harbor road below in one piece.
+
+key = "mo_freeway_gap"
+title = "The Freeway Gap"
+protagonist = ""
+text = "Clear the Freeway Gap in one piece."
+start = "deck:190,354"
+time = { at = "18:10", lock = true }
+weather = "clear"
+
+[[spawn]]
+id = "kaze"
+vehicle = "okami_kaze"
+at = "deck:185,360"
+yaw = 270.0
+paint = 0
+driver = "player"
+
+[[step]]
+kind = "jump"
+gates = ["deck:178,360", "deck:112,360"]
+target = "at:62,361"
+radius = 30.0
+vehicle = "kaze"
+objective = "Floor it off the ~y~broken end~s~ onto the harbor road."
+
+[[fail]]
+when = { destroyed = "kaze" }
+reason = "The Kaze was wrecked."

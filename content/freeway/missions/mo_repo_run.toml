@@ -1,0 +1,36 @@
+# The 52in1 moment repo-run (park, 40 s; crates/gtf_game/src/session.rs): opened straight into,
+# on foot on Sunset Row beside a Bravura someone stopped paying for, outside Bang Bang Bros. Won
+# when it is parked on Gas-N-Grab's lot down the street and the player is out.
+
+key = "mo_repo_run"
+title = "Repo Run"
+protagonist = ""
+text = "Steal the marked car and park it at the lot."
+start = "at:-152,-247"
+time = { at = "10:30", lock = true }
+weather = "clear"
+
+[[spawn]]
+id = "repo_car"
+vehicle = "bravura_stallion"
+at = "at:-150,-240"
+yaw = 90.0
+paint = 0
+blip = "target"
+name = "Bravura"
+
+[[step]]
+kind = "enter_vehicle"
+target = "actor:repo_car"
+objective = "Get in the ~y~Bravura~s~."
+
+[[step]]
+kind = "deliver"
+target = "at:-38,-228"
+vehicle = "repo_car"
+radius = 12.0
+objective = "Park it on ~y~Gas-N-Grab's lot~s~ and get out."
+
+[[fail]]
+when = { destroyed = "repo_car" }
+reason = "The Bravura was wrecked."

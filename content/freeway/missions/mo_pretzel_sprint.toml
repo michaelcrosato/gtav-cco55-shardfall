@@ -1,0 +1,82 @@
+# The 52in1 moment pretzel-sprint (race, 45 s; crates/gtf_game/src/session.rs): opened straight
+# into on the Pretzel Run's grid on Sunset Row, on pole in a Kaze ahead of Vinnie, Diamond and
+# Lucky in their Bravuras. One sprint: east down Sunset Row, up the Pretzel's southbound ramp and onto Route 404.
+# Won crossing the line on the freeway first; lost when a racer does.
+
+key = "mo_pretzel_sprint"
+title = "Pretzel Sprint"
+protagonist = ""
+text = "Win the sprint through the Pretzel."
+start = "at:124,-243"
+time = { at = "16:00", lock = true }
+weather = "clear"
+names = { r1_driver = "VINNIE", r2_driver = "DIAMOND", r3_driver = "LUCKY" }
+
+[[spawn]]
+id = "my_car"
+vehicle = "okami_kaze"
+at = "at:124,-237.7"
+yaw = 90.0
+paint = 1
+driver = "player"
+
+[[spawn]]
+id = "r1_driver"
+ped = "local"
+at = "at:108,-233.8"
+
+[[spawn]]
+id = "r1"
+vehicle = "bravura_stallion"
+at = "at:108,-233.8"
+yaw = 90.0
+paint = 0
+driver = "r1_driver"
+blip = "enemy"
+name = "Vinnie"
+
+[[spawn]]
+id = "r2_driver"
+ped = "local"
+at = "at:92,-235.7"
+
+[[spawn]]
+id = "r2"
+vehicle = "bravura_stallion"
+at = "at:92,-235.7"
+yaw = 90.0
+paint = 2
+driver = "r2_driver"
+blip = "enemy"
+name = "Diamond"
+
+[[spawn]]
+id = "r3_driver"
+ped = "local"
+at = "at:108,-237.7"
+
+[[spawn]]
+id = "r3"
+vehicle = "bravura_stallion"
+at = "at:108,-237.7"
+yaw = 90.0
+paint = 3
+driver = "r3_driver"
+blip = "enemy"
+name = "Lucky"
+
+[[step]]
+kind = "race"
+laps = 1
+racers = ["r1", "r2", "r3"]
+gates = [
+  "at:300,-235.7",       # Sunset Row, eastbound
+  "at:453.5,-200",       # onto the Pretzel's southbound entrance
+  "deck:463,-25",        # the line, on Route 404 southbound
+]
+objective = "Win the sprint to ~y~Route 404~s~."
+on_start = [{ traffic = 0.0 }, { clear_traffic = 400.0 }, { heat_cap = 0 }]
+
+[[fail]]
+when = { destroyed = "my_car" }
+reason = "The Kaze was wrecked."

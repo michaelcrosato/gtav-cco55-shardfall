@@ -4,8 +4,28 @@
 [lines]
 # The engine's round (pav_app::round) shows this while the other players' copies load.
 "session.waiting" = "Waiting for the other players"
+# A round's score on 52in1's scoreboard (the cash it earned), and the result's stats.
+"session.label.cash" = "${cash}"
+"session.stat.cash" = "Cash"
+"session.stat.jumps" = "Stunt jumps"
+"session.stat.cars" = "Cars taken"
+"session.stat.stars" = "Stars escaped"
+"session.stat.top_speed" = "Top speed (km/h)"
+"session.stat.wasted" = "Wasted or busted"
+# The objective as a round starts.
+"session.objective" = "Earn the most cash before time runs out: stunt jumps, hold-ups, races and street jobs pay."
 
 [notes]
 "session.waiting" = "Over the game before a 52in1 round starts."
+"session.label.cash" = "The player's score on the hub's scoreboard: the cash earned this round."
+"session.stat.cars" = "Cars the player stole or got into this round."
+"session.stat.stars" = "Wanted stars the player shook off this round."
+"session.objective" = "The objective on the HUD as a 52in1 round of free roam starts."
 
 [max]
+"session.stat.cash" = 18
+"session.stat.jumps" = 18
+"session.stat.cars" = 18
+"session.stat.stars" = 18
+"session.stat.top_speed" = 18
+"session.stat.wasted" = 18
