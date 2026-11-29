@@ -1707,7 +1707,7 @@ impl App {
         // A low camera zoomed far out comes in to stay inside the fog (and the loaded world).
         self.rig.max_reach = view.camera_reach();
         // Ghosts: the other players' heroes, drawn here and nowhere in this world.
-        let ghosts = self.round.as_ref().map(|r| r.ghost_objects(&curr)).unwrap_or_default();
+        let ghosts = self.round.as_mut().map(|r| r.ghost_objects(&curr)).unwrap_or_default();
         let (prev, curr) = if ghosts.is_empty() {
             (prev, curr)
         } else {
