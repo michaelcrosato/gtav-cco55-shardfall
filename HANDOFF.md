@@ -25,7 +25,8 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
   in the three test languages, the game's suites and bots.
 - **Deliverables:** the package `target/hub/Grand-Theft-Freeway-BX-package.zip` (not
   committed: `scripts/gtf-hub-package.sh --model NAME --effort LEVEL` remakes it) and
-  `dist/GrandTheftFreeway-BX.html` (committed once, rebuilt this run). Both were sent to the user.
+  `dist/GrandTheftFreeway-BX.html` (the final code; committed three times this run, PROGRESS →
+  Decisions). Both were sent to the user.
 - **On 52in1.com since 2026-11-29** (52in1 `3ef2a077`, at the owner's word): imported with
   `pnpm ingest`, translated into the first nine languages (Sonnet 5.5 at medium), deployed.
   A new build goes on the same way (`docs/gtf/HUB.md`, *The package*).
