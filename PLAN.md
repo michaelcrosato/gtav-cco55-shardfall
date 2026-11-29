@@ -136,7 +136,8 @@ stations plus a news/talk station (§5.12); mixing with ducking for dialogue and
 
 **D11. Visuals.** Art direction applied (§5.11): time-of-day and weather presets, lit materials,
 neon and lit windows at night, VFX for combat, vehicles and weather, camera polish. An on-screen FPS
-and frame-time readout is shown by default and can be hidden in settings.
+and frame-time readout is one setting away (HUD; shown by default until the 52in1 release of
+2026-11-29, off by default since: PROGRESS.md, Decisions).
 
 **D12. Performance.** The budgets in §6.9 hold at all six reference views (`gtf perf view=all`) and
 in the browser build (sim ms/tick from the game's `?perf=1` console line, §7.4); native numbers

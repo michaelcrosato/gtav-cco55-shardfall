@@ -915,6 +915,20 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
   unchanged. The environment's network allows the package registries plus static.rust-lang.org,
   github.com, release-assets, raw and media.githubusercontent.com, zenodo.org and
   mocap.cs.cmu.edu (the last four are the motion and asset import tools' sources).
+- 2026-11-29 (session 6) — **The frame-rate readout is off by default** (PLAN.md D11 had it on):
+  52in1's covers are taken on SwiftShader, where it would read under 1 FPS, and a session shows
+  each player the game alone. It stays one HUD setting away (and the gear's on touch); D11 notes
+  the change.
+- 2026-11-29 (session 6) — **A cash round offers the activities, not the story**: the two
+  hold-ups and the Pretzel Run, each once, open from the round's start (in the story they wait
+  for m1); story missions outlast a six-minute round and are not offered. The start is one of two
+  places by the seed (the quay beside the Container Ramp, the beach road lined up with the Pier
+  Ramp), a Kaze beside the player.
+- 2026-11-29 (session 6) — **The DualSense's extras**: the light bar is the crook's own colour,
+  police red and blue at three stars or more, dark red while wasted or busted; R2 resists lightly
+  at the wheel (the throttle), L2 firmly (the brake), and R2 takes 52in1's `weapon` effect with a
+  gun in hand; menus let both go. They go through 52in1 only and only while the player allows
+  each; haptics are the game's rumbles and the touchpad's press is the map.
 
 ## Open issues
 - **The evasion bot is sensitive to the order of events:** one extra random draw elsewhere
