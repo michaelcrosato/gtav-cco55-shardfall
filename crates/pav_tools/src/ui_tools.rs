@@ -1,4 +1,4 @@
-//! The UI a hook game publishes (`PlayFrame::ui`, drawn by `pav_ui`) for agents: `ui` returns
+//! The UI a hook game publishes (`PlayFrame::ui`, drawn by `pav_kit`) for agents: `ui` returns
 //! the model as JSON, so the HUD and menus are checkable without pixels; `capture hud=true`
 //! and `filmstrip hud=true` draw it over the picture (`Session::render_hud`).
 
@@ -10,13 +10,24 @@ use serde_json::{Value, json};
 use crate::session::Session;
 use crate::tools::{Args, Output, get_bool};
 
-/// `ui`: the running game's UI model as compact JSON (nulls and empty lists left out);
-/// `focus=true` reports only the focused element.
+/// `ui`: a game that presents itself (`PlayFrame`) gets its UI model as compact JSON (nulls and
+/// empty lists left out; `focus=true` reports only the focused element); Shardfall and `hud()`
+/// games get `pav_ui`'s reading (`game_tools::t_ui`).
 pub fn t_ui(s: &mut Session, a: &Args) -> Result<Output> {
-    allowed(a, &["focus"])?;
     let Some(frame) = s.sim.present() else {
-        bail!("no UI: this scene publishes no PlayFrame (hook games do, from Game::present)");
+        if a.contains_key("focus") {
+            bail!("ui: focus= needs a game that presents itself (a PlayFrame, from Game::present)");
+        }
+        return crate::game_tools::t_ui(s, a).map_err(|e| {
+            let text = e.to_string();
+            if text.starts_with("no game UI") {
+                anyhow::anyhow!("{text}; no PlayFrame either (hook games publish one from Game::present)")
+            } else {
+                e
+            }
+        });
     };
+    allowed(a, &["focus"])?;
     if get_bool(a, "focus", false)? {
         return Ok(Output::Json(focus(&frame.ui)));
     }

@@ -32,7 +32,7 @@ would make. The game's own record is [`PROGRESS.md`](../../PROGRESS.md); how to 
   generated from a map needed regions from a provider (E14). Rooms stay for the engine's demos.
 - **The studios** (animation, asset, creature): GUI tools for people. Their headless twins (the
   `asset_edit`/`asset_preview` tools, the store) were what we used.
-- **The engine's egui HUD and pause menu:** replaced by `pav_ui`, a 10-foot kit driven by data
+- **The engine's egui HUD and pause menu:** replaced by `pav_kit`, a 10-foot kit driven by data
   (E5); the engine's menus moved to one developer panel (F1) for hook games.
 - **Rewind** in release, web and touch builds (a development tool here), and **co-op** (on hold
   upstream).
@@ -67,7 +67,7 @@ frame when rendering is the bottleneck) and picking Low quality on software adap
 - **What we wrote that the engine should have had** (now in the engine, all `engine:` commits):
   the hook v2 and presentation as data (`pav_core/src/games/mod.rs`, `present.rs`); `InputFrame`
   v2 with controller semantics (`input.rs`); a 10-foot UI kit with headless rendering
-  (`crates/pav_ui`); an urban open-world kit — roads, lanes, signals, sidewalks, landmarks from
+  (`crates/pav_kit`); an urban open-world kit — roads, lanes, signals, sidewalks, landmarks from
   parts, far tiles, cover points (`crates/pav_world`); vehicles v2 (`vehicle.rs`); region
   providers (`world.rs`); a sound bank as data, loops, music and voices (`pav_audio`); sky,
   weather, night lights and culling (`pav_render`); `capture hud=true`, `ui`, `play cmd=`,
@@ -80,7 +80,7 @@ frame when rendering is the bottleneck) and picking Low quality on software adap
 ## 5. Numbers
 | What | Size |
 |---|---|
-| Engine changes since the pin (`git diff 689142b -- crates/pav_*`) | about 30,100 lines added, 1,090 removed; the new crates `pav_world` 8,220 and `pav_ui` 5,990 |
+| Engine changes since the pin (`git diff 689142b -- crates/pav_*`) | about 30,100 lines added, 1,090 removed; the new crates `pav_world` 8,220 and `pav_kit` 5,990 |
 | Game code (`crates/gtf_game`, `crates/gtf_app`) | about 36,500 lines of Rust |
 | Game data (`content/freeway`) | about 8,300 lines of TOML |
 | `engine:` commits | 47 |
@@ -98,6 +98,55 @@ the M9 commits (Fx events drawn, software-adapter quality, perf statistics; `166
 no longer building what the camera cannot see; `e611720`, Auto quality for hook games and the
 FPS readout's true frame time).
 
+## 6b. The update to upstream `d199a74` and the offer upstream (2026-11-29)
+The engine was brought up to upstream Shardfall `d199a74` (34 commits past the old pin) with one
+three-way merge (`d74f25e`; `UPDATE_PLAN.md` §4 decided each of the 24 conflicting files), and
+the game to 52in1's standards. What the update taught us about the engine:
+
+- **Upstream's platform features fit a hook game with little glue.** The language machinery
+  (`pav_core::lines`, plural forms, fonts per script), the hub's session bridge and page shell,
+  the any-pad remap and the `ui` tool came in by the merge; a game's own line book needed one
+  `AppConfig` field (`1d8e5d9`), and our 10-foot kit learnt right to left (`a034d9d`, `f6e9f36`,
+  `c4ccdfa`: egui sets a row's baseline by its family's first font, and Noto Sans Arabic stands
+  0.37 em taller than the kit's faces).
+- **E15, the hub round for hook games** (`23d76c7`): a round is a scene
+  (`<key>/round/<mode>/<seat>`, `<key>/moment/<id>`), and `Game::round` returns a `RoundView`
+  (score, label, stats, ghost looks, outcome). Replays, rewind, reset and every tool work on a
+  round unchanged. The starter game is its second implementation and its tests.
+- **The rough edges were small:** a sleeping car kept its idle driver's impulses (`228d74f`,
+  `12c82f2`), a hook game's rumble never reached the browser's pads (`bbb109f`), Create + Options
+  pressed Options (`efb31e1`), `tools/list` outgrew its 48,000 characters (`37626ca`).
+- **Tooling:** binaryen 108 (Ubuntu 24.04's) breaks wasm-bindgen's externref table, so the page
+  ships without `wasm-opt` and `build-web.sh` refuses it (`cbe0ede`).
+
+**The offer** (UPDATE_PLAN.md §4.5; sending it is the owner's call, PLAN.md §10.6). Best first,
+each to be re-cut on upstream's current code:
+
+1. **E1**, games and tools from other crates (`AppConfig`/`main_with`, `games::register`,
+   `cli::main_with`; `9bd019a`): it lifts upstream's limit that a game must compile into the
+   engine crate.
+2. **The line book from the game** (`1d8e5d9`) and **the kit's right to left** (`a034d9d`,
+   `f6e9f36`, `c4ccdfa`, `f6da3e4`, and `9843ec4`: a line mixing scripts keeps its wrap), for any
+   game drawn with `pav_kit`; with the HUD's centred lines wrapping between the bottom corners
+   (`db09d45`).
+3. **E15**, the hub round for hook games (`23d76c7`), with the DualSense extras and the player's
+   volumes for hook games (`4701266`), the rumble in the browser (`bbb109f`) and
+   `hub_session.mjs --page --slug` (`ce6f47b`).
+4. The catalogue fix (`aabc6ab`), and the page latching a pad press between two slow frames
+   (`c303b74`): with it 52in1's `hub-check --settings` passes on a software GPU. And
+   `build-web.sh --no-names` (`0b4e9b7`), the wasm without its function names: 0.9 MB off a page,
+   room for a game's translations (each language repeats the line book's ids).
+5. `Gfx::software`, Auto → Low quality on a software GPU and the `?perf=1` line (M9 commits),
+   now a tenth of a megapixel without outlines there (`2dbbf2a`).
+6. The gamma-correct capture overlay (`OVERLAY_FORMAT`).
+7. The E8 sound bank (`b5de689`, `63c64c0`).
+8. The E7 renderer work (`367da03`, `1667b10`); `docs/gtf/patches/cloud_through.patch` still
+   applies to the merged shader.
+9. Puppet hair and headwear.
+10. E2–E5 as a proposal (`40772ce`).
+
+Not offered: vehicles v2, `pav_world` and E13, which are too specific to this game.
+
 ## 7. The engine's systems: used, extended, unused
 The Proving Grounds (`freeway/dev`, D16) has a station for each system the game relies on, its
 sign naming the system and the `gtf` command that checks it.
@@ -113,7 +162,7 @@ sign naming the system and the `gtf` command that checks it.
 | Cover | new cover points (`pav_world`) | COVER RANGE: `gtf citymap layers=cover` |
 | Heat dispatch | game code on the lanes | HEAT DISPATCH: `gtf play cmd="wanted 3"` |
 | Mission DSL | game code | MISSIONS: `gtf play cmd="mission start dev_test"` |
-| 10-foot UI (`pav_ui`) | new (E5) | UI GALLERY: `gtf capture scene=freeway/gallery hud=true` |
+| 10-foot UI (`pav_kit`) | new (E5) | UI GALLERY: `gtf capture scene=freeway/gallery hud=true` |
 | Audio and radio | extended (E8) | AUDIO & RADIO: `gtf audio_capture` |
 | Characters, puppets and clips | used, extended (LOD, clip control, bodies) | `cargo test -p gtf_game --test player` |
 | Rendering: sky, weather, culling | extended (E7) | `gtf perf view=all` |

@@ -31,3 +31,4 @@
 
 # Grand Theft Freeway-BX: the single-file web build is committed once, at M10 (git add -f).
 /dist/
+__pycache__/

@@ -9,20 +9,20 @@ use serde::{Deserialize, Serialize};
 /// How long a tip stays up (s).
 pub const SHOWS: f32 = 9.0;
 
-/// The tips: their keys and what they say.
-pub const TIPS: &[(&str, &str)] = &[
-    (
-        "wanted",
-        "The ~b~police~s~ are after you. Get out of the flashing search area and out of their sight to lose them; a respray at Paloma Customs helps.",
-    ),
-    (
-        "gun",
-        "Hold ~btn:l2~ to aim (it snaps to the nearest target) and ~btn:r2~ to fire. ~btn:east~ reloads, ~btn:r1~ takes cover.",
-    ),
-    ("fists", "~btn:east~ throws a punch; hold it for a heavy hook."),
-    ("ability", "Your special ability is ready: click ~btn:l3~ and ~btn:r3~ together."),
-    ("swim", "You're swimming: push ~btn:left_stick~ to swim, and climb out where the bank is low."),
-];
+/// The tips' keys (`text` gives what each says).
+pub const TIPS: &[&str] = &["wanted", "gun", "fists", "ability", "swim"];
+
+/// What tip `key` says, in the player's language.
+pub fn text(key: &str) -> Option<String> {
+    Some(match key {
+        "wanted" => crate::tr!("tip.wanted"),
+        "gun" => crate::tr!("tip.gun"),
+        "fists" => crate::tr!("tip.fists"),
+        "ability" => crate::tr!("tip.ability"),
+        "swim" => crate::tr!("tip.swim"),
+        _ => return None,
+    })
+}
 
 /// Which tips have been shown, and the one up now (part of the game's state).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -36,7 +36,7 @@ pub struct Tips {
 impl Tips {
     /// Puts tip `key` up if it has never been shown (and no other is up).
     pub fn offer(&mut self, key: &str) {
-        if self.now.is_some() || self.seen.contains(key) || !TIPS.iter().any(|t| t.0 == key) {
+        if self.now.is_some() || self.seen.contains(key) || !TIPS.contains(&key) {
             return;
         }
         self.seen.insert(key.to_string());
@@ -53,10 +53,10 @@ impl Tips {
         }
     }
 
-    /// The tip up now, as the HUD's help: its text and age.
-    pub fn help(&self) -> Option<(&'static str, f32)> {
+    /// The tip up now, as the HUD's help: its text (in the player's language) and age.
+    pub fn help(&self) -> Option<(String, f32)> {
         let (key, age) = self.now.as_ref()?;
-        TIPS.iter().find(|t| t.0 == key).map(|t| (t.1, *age))
+        text(key).map(|t| (t, *age))
     }
 }
 
@@ -66,6 +66,7 @@ mod tests {
 
     #[test]
     fn a_tip_shows_once_and_goes() {
+        crate::lines::install();
         let mut t = Tips::default();
         t.offer("gun");
         assert!(t.help().is_some_and(|h| h.0.contains("~btn:l2~")));
@@ -79,5 +80,6 @@ mod tests {
         assert!(t.help().is_some());
         t.offer("no such tip");
         assert!(!t.seen.contains("no such tip"));
+        assert!(TIPS.iter().all(|k| text(k).is_some()), "every tip has its words");
     }
 }

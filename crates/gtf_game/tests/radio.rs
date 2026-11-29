@@ -165,13 +165,13 @@ fn the_scanner_names_a_code_and_where_the_police_saw_the_player() {
     let c = seen.expect("dispatch talks within five seconds of two stars");
     let def = radio::def().unwrap();
     let news = game(&sim).news(&sim, &def);
-    eprintln!("{} ({news:?})", c.text);
-    assert!(def.scanner.lines.iter().chain(&def.scanner.air).any(|l| fits(l, &c.text)), "{}", c.text);
-    assert!(c.text.contains(&news.zone), "where the police last saw the player: {} / {}", c.text, news.zone);
+    eprintln!("{} ({news:?})", c.en());
+    assert!(def.scanner.lines.iter().chain(&def.scanner.air).any(|l| fits(l, c.en())), "{}", c.en());
+    assert!(c.en().contains(&news.zone), "where the police last saw the player: {} / {}", c.en(), news.zone);
     let p = present(&mut sim);
     let sub = p.ui.subtitle.expect("the scanner's words");
     assert_eq!(sub.speaker.as_deref(), Some("SPPD DISPATCH"));
-    assert_eq!(sub.text, c.text);
+    assert_eq!(sub.text, c.en());
     assert!(p.audio.loops.iter().any(|l| l.cue == "voice.radio"), "the dispatcher's babble");
     // When the line ends the babble stops.
     let left = ((c.seconds - c.age) * 60.0) as usize + 2;

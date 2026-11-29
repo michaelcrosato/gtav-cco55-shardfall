@@ -12,6 +12,7 @@ use pav_core::Color;
 use pav_core::InputFrame;
 use pav_core::entity::EntityId;
 use pav_core::frame::SimEvent;
+use pav_core::games::RoundScene;
 use pav_core::input::{buttons, pad};
 use pav_core::present::*;
 use pav_core::sim::Sim;
@@ -19,6 +20,8 @@ use pav_core::sim::Sim;
 use super::*;
 use crate::Freeway;
 use crate::anchor::{self, Anchor};
+use crate::lines::{Text, data};
+use crate::tr;
 
 /// The title card's seconds (✕ starts sooner), MISSION FAILED's before the card, MISSION
 /// PASSED's before the results.
@@ -30,13 +33,18 @@ const ACTIVITY_PINK: &str = "#ff3e8a";
 /// Seconds between babble syllables.
 const BABBLE: f32 = 0.11;
 
-/// What a step's tick decided.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// What a step's tick decided (a fail with its reason).
+#[derive(Clone, Debug, PartialEq)]
 enum Flow {
     On,
     Done,
     Jump(usize),
-    Fail(&'static str),
+    Fail(Text),
+}
+
+/// The id of step `i`'s lines (`mission.<key>.step.<i>`, see `add_lines`).
+fn step_id(def: &MissionDef, i: usize) -> String {
+    format!("{}.step.{i}", def.line_id())
 }
 
 fn flat(v: Vec3) -> Vec2 {
@@ -204,7 +212,7 @@ impl Freeway {
             subs: Vec::new(),
             checkpoint: None,
             fails: 0,
-            reason: String::new(),
+            reason: Text::default(),
             menu: 0,
             stats: RunStats::default(),
             replay,
@@ -362,6 +370,16 @@ impl Freeway {
         // The driver at the wheel (a checkpoint puts its own people back in their seats). One
         // still waiting for the ground with the vehicle is made now, in its seat: woken apart,
         // it would stand beside a vehicle no one drives.
+        // `driver = "player"`: the player starts at the wheel (a 52in1 moment opened straight
+        // into a drive).
+        if s.driver.as_deref() == Some("player")
+            && let Some(pid) = sim.state.player
+        {
+            if self.drive.seat(sim, pid, id) {
+                self.after_deeds(sim, &[crate::drive::Deed::Entered { car: id }]);
+            }
+            return;
+        }
         if let Some(dr) = &s.driver
             && saved.is_none()
         {
@@ -426,8 +444,8 @@ impl Freeway {
         sim.despawn(e);
     }
 
-    /// The mission's actions.
-    fn act(&mut self, sim: &mut Sim, def: &MissionDef, run: &mut Run, a: &Action, events: &mut Vec<SimEvent>) {
+    /// The mission's actions (`id`: the action's lines, `<step>.start.<a>` or `.done.<a>`).
+    fn act(&mut self, sim: &mut Sim, def: &MissionDef, run: &mut Run, a: &Action, id: &str, events: &mut Vec<SimEvent>) {
         match a {
             Action::Spawn(id) => {
                 if let Some(i) = def.spawn.iter().position(|s| &s.id == id) {
@@ -474,6 +492,10 @@ impl Freeway {
             }
             Action::Search(false) => {}
             Action::Traffic(k) => self.traffic.thin = Some(k.clamp(0.0, 1.0)),
+            Action::ClearTraffic(r) => {
+                let at = Self::feet(sim);
+                self.traffic.clear_near(sim, at, *r);
+            }
             Action::Flag(f) => {
                 run.flags.insert(f.clone());
             }
@@ -508,9 +530,13 @@ impl Freeway {
                     None => {}
                 }
             }
-            Action::Text { from, body } => self.text_message(from, body),
-            Action::Note { title, body } => self.note("info", title, body),
-            Action::Help(text) => run.help = Some((text.clone(), 0.0)),
+            Action::Text { from, body } => self.text_message(from, Text::data(id, body.clone())),
+            Action::Note { title, body } => self.note(
+                "info",
+                Text::data(format!("{id}.title"), title.clone()),
+                Text::data(format!("{id}.body"), body.clone()),
+            ),
+            Action::Help(text) => run.help = Some((Text::data(id, text.clone()), 0.0)),
             Action::Time(t) => {
                 if let Some(h) = crate::daytime::parse_time(t) {
                     self.sky.hour = h;
@@ -710,16 +736,29 @@ impl Freeway {
 
     /// The step `run.step` begins: its actions, its tip, who may be switched to, the behaviours
     /// it sets going.
+    /// Past the title card at once, into the first step (a 52in1 moment: its seconds are play).
+    pub(crate) fn skip_intro(&mut self, sim: &mut Sim) {
+        let Some(mut run) = self.missions.run.take() else { return };
+        if matches!(run.phase, Phase::Intro { .. })
+            && let Ok(def) = super::get(&run.key)
+        {
+            run.phase = Phase::Play;
+            self.start_step(sim, &def, &mut run, &mut Vec::new());
+        }
+        self.missions.run = Some(run);
+    }
+
     fn start_step(&mut self, sim: &mut Sim, def: &MissionDef, run: &mut Run, events: &mut Vec<SimEvent>) {
         let Some(step) = def.step.get(run.step).cloned() else { return };
         run.t = 0.0;
         run.prog = Progress { started: true, ..Default::default() };
         run.photos = self.phone.photos;
-        for a in &step.on_start {
-            self.act(sim, def, run, a, events);
+        let sid = step_id(def, run.step);
+        for (i, a) in step.on_start.iter().enumerate() {
+            self.act(sim, def, run, a, &format!("{sid}.start.{i}"), events);
         }
         if let Some(h) = &step.help {
-            run.help = Some((h.clone(), 0.0));
+            run.help = Some((Text::data(format!("{sid}.help"), h.clone()), 0.0));
         }
         let crew = crate::protagonists::def().ok();
         let index = |k: &str| crew.as_ref().and_then(|c| c.index(k));
@@ -753,8 +792,8 @@ impl Freeway {
             StepKind::Survive | StepKind::Defend => {
                 if let Some(w) = step.waves.first() {
                     for id in w.clone() {
-                        self.act(sim, def, run, &Action::Spawn(id.clone()), events);
-                        self.act(sim, def, run, &Action::Behaviour { actor: id, act: "fight".into() }, events);
+                        self.act(sim, def, run, &Action::Spawn(id.clone()), "", events);
+                        self.act(sim, def, run, &Action::Behaviour { actor: id, act: "fight".into() }, "", events);
                     }
                 }
             }
@@ -787,8 +826,9 @@ impl Freeway {
     /// at those marked so), or the mission is passed.
     fn advance(&mut self, sim: &mut Sim, def: &MissionDef, run: &mut Run, to: Option<usize>, events: &mut Vec<SimEvent>) {
         if let Some(step) = def.step.get(run.step).cloned() {
-            for a in &step.on_done {
-                self.act(sim, def, run, a, events);
+            let sid = step_id(def, run.step);
+            for (i, a) in step.on_done.iter().enumerate() {
+                self.act(sim, def, run, a, &format!("{sid}.done.{i}"), events);
             }
         }
         let next = to.unwrap_or(run.step + 1);
@@ -805,10 +845,11 @@ impl Freeway {
         self.start_step(sim, def, run, events);
     }
 
-    /// The fail conditions in force (the mission's, the step's, and dying or arrest).
-    fn failing(&self, sim: &Sim, run: &Run, list: &[FailDef], step_t: f32, mission: bool) -> Option<String> {
+    /// The fail conditions in force (the mission's, the step's, and dying or arrest), and the
+    /// reason of the one met (its line: `<lines>.fail.<i>`).
+    fn failing(&self, sim: &Sim, run: &Run, list: &[FailDef], lines: &str, step_t: f32, mission: bool) -> Option<Text> {
         let me = self.player_point(sim);
-        for f in list {
+        for (i, f) in list.iter().enumerate() {
             let hit = match &f.when {
                 When::Destroyed(id) => down(sim, run, id),
                 When::Died(id) if id == "player" => !self.fate.alive(),
@@ -825,7 +866,7 @@ impl Freeway {
                 When::Flag(f) => run.flags.contains(f),
             };
             if hit {
-                return Some(f.reason.clone());
+                return Some(Text::data(format!("{lines}.fail.{i}"), f.reason.clone()));
             }
         }
         None
@@ -852,9 +893,9 @@ impl Freeway {
     }
 
     /// MISSION FAILED, for `reason`.
-    fn fail(&mut self, run: &mut Run, reason: String, events: &mut Vec<SimEvent>) {
-        let title = super::get(&run.key).map(|d| d.title.clone()).unwrap_or_default();
-        self.mission_log(format!("~r~Failed~s~ {title}: {reason}"));
+    fn fail(&mut self, run: &mut Run, reason: Text, events: &mut Vec<SimEvent>) {
+        let title = super::get(&run.key).map(|d| d.title_line()).unwrap_or_default();
+        self.mission_log(Text::line("mission.log.failed", &[("title", title.into()), ("reason", reason.clone().into())]));
         run.phase = Phase::Failed { t: 0.0 };
         run.reason = reason;
         run.fails += 1;
@@ -891,7 +932,7 @@ impl Freeway {
                 }
             }
             if let Some((from, body)) = &def.reward.text {
-                self.text_message(from, body);
+                self.text_message(from, Text::data(format!("{}.reward", def.line_id()), body.clone()));
             }
         }
         let r = self.missions.records.entry(def.key.clone()).or_default();
@@ -907,13 +948,13 @@ impl Freeway {
             r.medal = run.medal;
         }
         self.missions.passed += 1;
-        let medal = match run.medal {
-            Some(Medal::Gold) => " (gold)",
-            Some(Medal::Silver) => " (silver)",
-            Some(Medal::Bronze) => " (bronze)",
-            None => "",
-        };
-        self.mission_log(format!("~g~Passed~s~ {}{medal}", def.title));
+        let title = [("title", def.title_line().into())];
+        self.mission_log(match run.medal {
+            Some(Medal::Gold) => Text::line("mission.log.gold", &title),
+            Some(Medal::Silver) => Text::line("mission.log.silver", &title),
+            Some(Medal::Bronze) => Text::line("mission.log.bronze", &title),
+            None => Text::line("mission.log.passed", &title),
+        });
         run.phase = Phase::Passed { t: 0.0 };
         self.crew.allowed = None;
         events.push(sound("mission.pass", 1.0, 1.0));
@@ -1047,12 +1088,15 @@ impl Freeway {
                 self.drive_actors(sim, &def, &mut run, out, dt, events);
                 let step = def.step[run.step].clone();
                 let reason = if !self.fate.alive() {
-                    Some(
-                        if matches!(self.fate, crate::fate::Fate::Busted { .. }) { "You were busted." } else { "You died." }
-                            .to_string(),
-                    )
+                    Some(if matches!(self.fate, crate::fate::Fate::Busted { .. }) {
+                        Text::line("mission.fail.busted", &[])
+                    } else {
+                        Text::line("mission.fail.died", &[])
+                    })
                 } else {
-                    self.failing(sim, &run, &def.fail, run.t, true).or_else(|| self.failing(sim, &run, &step.fail, run.t, false))
+                    let sid = step_id(&def, run.step);
+                    self.failing(sim, &run, &def.fail, &def.line_id(), run.t, true)
+                        .or_else(|| self.failing(sim, &run, &step.fail, &sid, run.t, false))
                 };
                 match reason {
                     Some(r) => self.fail(&mut run, r, events),
@@ -1065,7 +1109,7 @@ impl Freeway {
                             Flow::On => {}
                             Flow::Done => self.advance(sim, &def, &mut run, None, events),
                             Flow::Jump(i) => self.advance(sim, &def, &mut run, Some(i), events),
-                            Flow::Fail(why) => self.fail(&mut run, why.to_string(), events),
+                            Flow::Fail(why) => self.fail(&mut run, why, events),
                         }
                     }
                 }
@@ -1079,13 +1123,13 @@ impl Freeway {
                     run.menu = crate::pad::move_focus(run.menu, items.len(), dy, |_| true);
                     for c in &input.cmds {
                         if let Some(id) = c.strip_prefix("ui.focus ").or(c.strip_prefix("ui.accept "))
-                            && let Some(i) = items.iter().position(|x| x.0 == id)
+                            && let Some(i) = items.iter().position(|x| *x == id)
                         {
                             run.menu = i;
                         }
                     }
                     if accept {
-                        match items[run.menu.min(items.len() - 1)].0 {
+                        match items[run.menu.min(items.len() - 1)] {
                             "retry" => {
                                 self.missions.retries += 1;
                                 self.restore(sim, &def, &mut run, events);
@@ -1118,7 +1162,7 @@ impl Freeway {
     }
 
     /// A line for the mission log (the newest few are kept).
-    fn mission_log(&mut self, line: String) {
+    fn mission_log(&mut self, line: Text) {
         self.missions.log.push(line);
         let n = self.missions.log.len();
         if n > 8 {
@@ -1155,7 +1199,7 @@ impl Freeway {
                     pos: flat(p),
                     icon: d.blip.as_ref().map_or(BlipIcon::Letter('?'), |b| b.map_icon()),
                     color,
-                    label: Some(d.title.clone()),
+                    label: Some(d.title_text()),
                     clamp: true,
                     height: 0,
                     pulse: false,
@@ -1166,7 +1210,7 @@ impl Freeway {
                 pos: w,
                 icon: BlipIcon::Objective,
                 color: Color::hex("#ffc145"),
-                label: Some("Objective".into()),
+                label: Some(tr!("mission.map.objective")),
                 clamp: true,
                 height: 0,
                 pulse: true,
@@ -1214,8 +1258,9 @@ impl Freeway {
             let step = def.step[run.step].clone();
             let jump = self.fast_forward(sim, def, run, &step);
             if let Some(s) = def.step.get(run.step) {
-                for a in &s.on_done {
-                    self.act(sim, def, run, a, events);
+                let sid = step_id(def, run.step);
+                for (i, a) in s.on_done.iter().enumerate() {
+                    self.act(sim, def, run, a, &format!("{sid}.done.{i}"), events);
                 }
             }
             let next = jump.unwrap_or(run.step + 1);
@@ -1407,7 +1452,7 @@ impl Freeway {
                     return Flow::Done;
                 }
                 if target_id.as_deref().is_some_and(|id| down(sim, run, id)) {
-                    return Flow::Fail("The vehicle was destroyed.");
+                    return Flow::Fail(Text::line("mission.fail.vehicle", &[]));
                 }
             }
             DriveTo => {
@@ -1429,10 +1474,10 @@ impl Freeway {
                 prog.away = if d > step.distance.unwrap_or(70.0) { prog.away + dt } else { 0.0 };
                 prog.near = if step.min.is_some_and(|m| d < m) { prog.near + dt } else { 0.0 };
                 if prog.away > 5.0 {
-                    return Flow::Fail("You lost them.");
+                    return Flow::Fail(Text::line("mission.fail.lost", &[]));
                 }
                 if prog.near > 3.0 {
-                    return Flow::Fail("They spotted you.");
+                    return Flow::Fail(Text::line("mission.fail.noticed", &[]));
                 }
                 let arrived = match entity(sim, run, id) {
                     Some(e) if sim.state.entities.get(e).is_some_and(|x| x.vehicle.is_some()) => self.traffic.arrived(e),
@@ -1456,12 +1501,12 @@ impl Freeway {
                     }
                     return Flow::Done;
                 } else if down(sim, run, id) {
-                    return Flow::Fail("They are dead.");
+                    return Flow::Fail(Text::line("mission.fail.dead", &[]));
                 }
                 let d = actor_at(sim, run, id).map_or(0.0, |(p, _)| flat(p).distance(flat(me)));
                 prog.away = if d > step.distance.unwrap_or(220.0) { prog.away + dt } else { 0.0 };
                 if prog.away > 6.0 {
-                    return Flow::Fail("They got away.");
+                    return Flow::Fail(Text::line("mission.fail.away", &[]));
                 }
             }
             Escape => {
@@ -1494,15 +1539,15 @@ impl Freeway {
                     && let Some(id) = target_id.as_deref()
                     && down(sim, run, id)
                 {
-                    return Flow::Fail("They didn't make it.");
+                    return Flow::Fail(Text::line("mission.fail.defend", &[]));
                 }
                 // The next wave once this one is down.
                 let wave_down = step.waves.get(prog.wave).is_none_or(|w| w.iter().all(|id| down(sim, run, id)));
                 if wave_down && prog.wave + 1 < step.waves.len() {
                     prog.wave += 1;
                     for id in step.waves[prog.wave].clone() {
-                        self.act(sim, def, run, &Action::Spawn(id.clone()), events);
-                        self.act(sim, def, run, &Action::Behaviour { actor: id, act: "fight".into() }, events);
+                        self.act(sim, def, run, &Action::Spawn(id.clone()), "", events);
+                        self.act(sim, def, run, &Action::Behaviour { actor: id, act: "fight".into() }, "", events);
                     }
                 }
                 let cleared = prog.wave + 1 >= step.waves.len() && wave_down;
@@ -1578,7 +1623,7 @@ impl Freeway {
                     return Flow::Done;
                 }
                 if car.is_some_and(|c| down && prog.meter >= 1.0 && sim.vehicle_status(c).is_some_and(|s| s.wrecked)) {
-                    return Flow::Fail("The car didn't make it.");
+                    return Flow::Fail(Text::line("mission.fail.jump", &[]));
                 }
             }
             Stealth => {
@@ -1595,7 +1640,7 @@ impl Freeway {
                 };
                 if prog.meter >= 1.0 {
                     run.stats.spotted = true;
-                    return Flow::Fail("You were spotted.");
+                    return Flow::Fail(Text::line("mission.fail.spotted", &[]));
                 }
                 if target.is_some_and(|(p, _)| near(p, step.radius.unwrap_or(3.0))) {
                     return Flow::Done;
@@ -1604,7 +1649,7 @@ impl Freeway {
             Deliver => {
                 let Some(v) = step.vehicle.as_deref() else { return Flow::Done };
                 if down(sim, run, v) {
-                    return Flow::Fail("The vehicle was destroyed.");
+                    return Flow::Fail(Text::line("mission.fail.vehicle", &[]));
                 }
                 let r = step.radius.unwrap_or(7.0);
                 let there = actor_at(sim, run, v).zip(target).is_some_and(|((p, _), (q, _))| flat(p).distance(flat(q)) < r);
@@ -1616,7 +1661,7 @@ impl Freeway {
             Holdup => {
                 let Some(id) = target_id.as_deref() else { return Flow::Done };
                 if down(sim, run, id) {
-                    return Flow::Fail("The clerk is dead.");
+                    return Flow::Fail(Text::line("mission.fail.clerk", &[]));
                 }
                 let gun = crate::combat::def()
                     .ok()
@@ -1687,10 +1732,11 @@ impl Freeway {
                         continue;
                     }
                     let Some(s) = step.steps.get(k) else { continue };
+                    let sid = format!("{}.sub.{k}", step_id(def, run.step));
                     if !sub.prog.started {
                         sub.prog.started = true;
-                        for a in &s.on_start {
-                            self.act(sim, def, run, a, events);
+                        for (i, a) in s.on_start.iter().enumerate() {
+                            self.act(sim, def, run, a, &format!("{sid}.start.{i}"), events);
                         }
                     }
                     sub.t += dt;
@@ -1700,8 +1746,8 @@ impl Freeway {
                     match f {
                         Flow::Done => {
                             sub.done = true;
-                            for a in &s.on_done {
-                                self.act(sim, def, run, a, events);
+                            for (i, a) in s.on_done.iter().enumerate() {
+                                self.act(sim, def, run, a, &format!("{sid}.done.{i}"), events);
                             }
                             events.push(sound("mission.step", 0.6, 1.2));
                         }
@@ -1757,7 +1803,7 @@ impl Freeway {
                 a.ordered = false;
             }
             if a.lap >= laps {
-                return Flow::Fail("You lost the race.");
+                return Flow::Fail(Text::line("mission.fail.race", &[]));
             }
             if !a.ordered
                 && let (Some(Some(g)), Some(city)) = (gates.get(a.gate), self.city.clone())
@@ -1985,7 +2031,7 @@ impl Freeway {
     /// A speaker's name on the subtitles.
     fn speaker_name(def: &MissionDef, who: &str) -> String {
         if let Some(n) = def.names.get(who) {
-            return n.clone();
+            return data(&format!("{}.name.{}", def.line_id(), key_id(who)), n);
         }
         if let Ok(d) = crate::protagonists::def()
             && let Some(i) = d.index(who)
@@ -2022,9 +2068,14 @@ impl Freeway {
     pub fn open_missions(&self) -> Vec<(String, Vec3)> {
         let Some(city) = self.city.as_ref() else { return Vec::new() };
         let district = if self.mode == "dev" { "dev" } else { "" };
+        // A 52in1 cash round offers the activities (hold-ups, the race), each once, and not the
+        // story: there is no story to unlock them, and a story mission outlasts the round.
+        let round = self.session.as_ref().and_then(|s| s.scene()).is_some_and(|r| matches!(r, RoundScene::Round { .. }));
         super::all()
             .iter()
-            .filter(|d| d.district == district && self.missions.open(d))
+            .filter(|d| {
+                d.district == district && if round { d.activity && !self.missions.passed(&d.key) } else { self.missions.open(d) }
+            })
             .filter_map(|d| {
                 let b = d.blip.as_ref()?;
                 let p = anchor::point(city, &Anchor::parse(&b.at).ok()?)?;
@@ -2054,7 +2105,7 @@ impl Freeway {
                         pos: flat(p),
                         icon: d.blip.as_ref().map_or(BlipIcon::Letter('?'), |b| b.map_icon()),
                         color,
-                        label: Some(d.title.clone()),
+                        label: Some(d.title_text()),
                         clamp: true,
                         height: 0,
                         pulse: false,
@@ -2065,25 +2116,28 @@ impl Freeway {
         }
         let Some(run) = &self.missions.run else { return };
         let Ok(def) = super::get(&run.key) else { return };
-        let hint = |b: PadButton, l: &str| Prompt { button: b, label: l.into(), hold: None };
+        let hint = |b: PadButton, l: String| Prompt { button: b, label: l, hold: None };
+        let m = def.line_id();
+        let medal_goal = |md: &MedalDef| data(&format!("{m}.medal.{}", key_id(&md.id)), &md.text);
         match &run.phase {
             Phase::Intro { t } => {
-                let lines: Vec<String> = def.medals.iter().map(|m| format!("★ {}", m.text)).collect();
+                let lines: Vec<String> = def.medals.iter().map(|md| format!("★ {}", medal_goal(md))).collect();
                 let who = crate::protagonists::def()
                     .ok()
                     .and_then(|c| c.index(&def.protagonist).map(|i| c.protagonist[i].name.clone()));
+                let title = def.title_text().to_uppercase();
                 ui.screen = Some(Screen {
                     id: "mission/intro".into(),
-                    title: def.title.to_uppercase(),
+                    title: title.clone(),
                     tabs: Vec::new(),
                     tab: 0,
-                    hints: vec![hint(PadButton::South, "Start")],
+                    hints: vec![hint(PadButton::South, tr!("mission.card.start"))],
                     body: ScreenBody::Cards(CardRow {
                         cards: vec![Card {
                             id: def.key.clone(),
-                            title: def.title.to_uppercase(),
+                            title,
                             subtitle: who,
-                            lines: if lines.is_empty() { vec![def.text.clone()] } else { lines },
+                            lines: if lines.is_empty() { vec![data(&format!("{m}.text"), &def.text)] } else { lines },
                             bars: Vec::new(),
                             accent: self.protagonist_color(&def.protagonist),
                             icon: Some("star".into()),
@@ -2103,35 +2157,40 @@ impl Freeway {
             }
             Phase::Failed { t } => {
                 // The banner first; the card takes over as it goes, the reason under Retry.
+                let reason = run.reason.show();
                 ui.banners.push(Banner {
                     kind: BannerKind::Failed,
-                    title: "MISSION FAILED".into(),
-                    subtitle: Some(run.reason.clone()),
+                    title: tr!("mission.failed.title"),
+                    subtitle: Some(reason.clone()),
                     age: *t,
                     duration: FAIL_BANNER,
                 });
                 ui.overlay.desaturate = (t / 1.0).clamp(0.0, 0.8);
                 if *t > FAIL_BANNER {
                     let items = fail_items(run.fails)
-                        .iter()
-                        .map(|(id, label)| MenuItem {
-                            id: (*id).into(),
-                            label: (*label).into(),
+                        .into_iter()
+                        .map(|id| MenuItem {
+                            id: id.into(),
+                            label: match id {
+                                "retry" => tr!("mission.failed.retry"),
+                                "skip" => tr!("mission.failed.skip"),
+                                _ => tr!("mission.failed.quit"),
+                            },
                             value: ItemValue::Button,
                             enabled: true,
-                            note: match *id {
-                                "retry" => Some(run.reason.clone()),
-                                "skip" => Some("Move on to the next part".into()),
+                            note: match id {
+                                "retry" => Some(reason.clone()),
+                                "skip" => Some(tr!("mission.failed.skip_note")),
                                 _ => None,
                             },
                         })
                         .collect();
                     ui.screen = Some(Screen {
                         id: "mission/failed".into(),
-                        title: "MISSION FAILED".into(),
+                        title: tr!("mission.failed.title"),
                         tabs: Vec::new(),
                         tab: 0,
-                        hints: vec![hint(PadButton::South, "Select")],
+                        hints: vec![hint(PadButton::South, tr!("mission.failed.select"))],
                         body: ScreenBody::Menu(MenuList { items, focus: run.menu }),
                         backdrop: Backdrop::Dim,
                     });
@@ -2145,31 +2204,34 @@ impl Freeway {
             }
             Phase::Passed { t } => {
                 let medal = run.medal.map(|m| match m {
-                    Medal::Gold => "Gold",
-                    Medal::Silver => "Silver",
-                    Medal::Bronze => "Bronze",
+                    Medal::Gold => tr!("mission.passed.gold"),
+                    Medal::Silver => tr!("mission.passed.silver"),
+                    Medal::Bronze => tr!("mission.passed.bronze"),
                 });
                 ui.banners.push(Banner {
                     kind: BannerKind::Passed,
-                    title: "MISSION PASSED".into(),
-                    subtitle: medal.map(|m| format!("{m} medal")),
+                    title: tr!("mission.passed.title"),
+                    subtitle: medal,
                     age: *t,
                     duration: PASS_BANNER,
                 });
                 if *t > PASS_BANNER {
-                    let mut rows = vec![("Time".to_string(), clock_text(run.elapsed))];
-                    for (m, ok) in def.medals.iter().zip(&run.met) {
-                        rows.push((m.text.clone(), if *ok { "Done".into() } else { "Missed".into() }));
+                    let mut rows = vec![(tr!("mission.results.time"), clock_text(run.elapsed))];
+                    for (md, ok) in def.medals.iter().zip(&run.met) {
+                        rows.push((
+                            medal_goal(md),
+                            if *ok { tr!("mission.results.done") } else { tr!("mission.results.missed") },
+                        ));
                     }
                     rows.truncate(5);
                     ui.screen = Some(Screen {
                         id: "mission/results".into(),
-                        title: "MISSION PASSED".into(),
+                        title: tr!("mission.passed.title"),
                         tabs: Vec::new(),
                         tab: 0,
-                        hints: vec![hint(PadButton::South, "Continue")],
+                        hints: vec![hint(PadButton::South, tr!("mission.results.continue"))],
                         body: ScreenBody::Results(Results {
-                            heading: def.title.to_uppercase(),
+                            heading: def.title_text().to_uppercase(),
                             medal: run.medal,
                             rows,
                             cash: (run.paid != 0).then_some(run.paid),
@@ -2187,24 +2249,27 @@ impl Freeway {
             Phase::Play => {}
         }
         let Some(step) = def.step.get(run.step) else { return };
-        // The step the player acts on: a parallel step's sub-step for whoever is played.
-        let (step, prog) = match step.kind {
+        // The step the player acts on: a parallel step's sub-step for whoever is played (and
+        // the id of its lines).
+        let top = step_id(&def, run.step);
+        let (step, prog, sid) = match step.kind {
             StepKind::Parallel => match run.subs.iter().position(|s| s.who == self.crew.current && !s.done) {
-                Some(k) => (&step.steps[k], &run.subs[k].prog),
-                None => (step, &run.prog),
+                Some(k) => (&step.steps[k], &run.subs[k].prog, format!("{top}.sub.{k}")),
+                None => (step, &run.prog, top),
             },
-            _ => (step, &run.prog),
+            _ => (step, &run.prog, top),
         };
+        let own = step.objective.as_deref().map(|o| data(&format!("{sid}.objective"), o));
         let objective = match def.step[run.step].kind {
-            StepKind::Parallel if run.subs.iter().any(|s| s.who == self.crew.current && !s.done) => step.objective.clone(),
-            StepKind::Parallel => Some("Switch to the others: ~btn:down~ opens the switch wheel.".into()),
-            _ => step.objective.clone(),
+            StepKind::Parallel if run.subs.iter().any(|s| s.who == self.crew.current && !s.done) => own,
+            StepKind::Parallel => Some(tr!("mission.parallel.switch")),
+            _ => own,
         };
         if let Some(h) = &mut ui.hud {
             h.objective = objective;
         }
         if let Some((text, age)) = &run.help {
-            ui.help = Some(Help { text: text.clone(), age: *age });
+            ui.help = Some(Help { text: text.show(), age: *age });
         }
         // Subtitles.
         if matches!(step.kind, StepKind::Cutscene | StepKind::Dialogue)
@@ -2212,7 +2277,7 @@ impl Freeway {
         {
             ui.subtitle = Some(Subtitle {
                 speaker: Some(Self::speaker_name(&def, &line.who)),
-                text: line.text.clone(),
+                text: data(&format!("{sid}.line.{}", prog.line), &line.text),
                 color: Some(self.protagonist_color(&line.who)),
             });
         }
@@ -2221,7 +2286,7 @@ impl Freeway {
             if let Some(h) = &mut ui.hud {
                 h.opacity = 0.0;
             }
-            ui.prompts = if step.skip { vec![hint(PadButton::South, "Skip")] } else { Vec::new() };
+            ui.prompts = if step.skip { vec![hint(PadButton::South, tr!("mission.cutscene.skip"))] } else { Vec::new() };
             ui.markers.clear();
             return;
         }
@@ -2237,25 +2302,26 @@ impl Freeway {
             )
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let (Some((left, _)), Some(h)) = (limit, &mut ui.hud) {
-            h.timer = Some(TimerHud { label: "TIME".into(), seconds: left.max(0.0), warn: left < 10.0 });
+            h.timer = Some(TimerHud { label: tr!("mission.hud.time"), seconds: left.max(0.0), warn: left < 10.0 });
         }
         // Meters.
         if let Some(h) = &mut ui.hud {
             match step.kind {
-                StepKind::Stealth => {
-                    h.meters.push(Meter { label: "DETECTION".into(), value: prog.meter.min(1.0), color: Color::hex("#ff4d4d") })
-                }
-                StepKind::Holdup => {
-                    h.meters.push(Meter { label: "BAG".into(), value: prog.meter.min(1.0), color: Color::hex("#6fe28a") })
-                }
+                StepKind::Stealth => h.meters.push(Meter {
+                    label: tr!("mission.hud.detection"),
+                    value: prog.meter.min(1.0),
+                    color: Color::hex("#ff4d4d"),
+                }),
+                StepKind::Holdup => h.meters.push(Meter {
+                    label: tr!("mission.hud.bag"),
+                    value: prog.meter.min(1.0),
+                    color: Color::hex("#6fe28a"),
+                }),
                 StepKind::Race => h.meters.push(Meter {
                     label: {
                         let (place, of) = self.race_place(sim, run, step, prog);
-                        format!(
-                            "LAP {}/{}  ·  POS {place}/{of}",
-                            (prog.lap + 1).min(step.laps.unwrap_or(1)),
-                            step.laps.unwrap_or(1)
-                        )
+                        let laps = step.laps.unwrap_or(1);
+                        tr!("mission.hud.race", lap = (prog.lap + 1).min(laps), laps = laps, place = place, of = of)
                     },
                     value: prog.gate as f32 / step.gates.len().max(1) as f32,
                     color: Color::hex("#ffc145"),
@@ -2272,7 +2338,11 @@ impl Freeway {
             if close {
                 ui.prompts.push(Prompt {
                     button: PadButton::Right,
-                    label: step.prompt.clone().unwrap_or_else(|| "Hold".into()),
+                    label: step
+                        .prompt
+                        .as_deref()
+                        .map(|p| data(&format!("{sid}.prompt"), p))
+                        .unwrap_or_else(|| tr!("mission.interact.hold")),
                     hold: Some(prog.meter.min(1.0)),
                 });
             }
@@ -2288,7 +2358,7 @@ impl Freeway {
                 .gates
                 .get(prog.gate)
                 .and_then(|g| self.anchor_at(sim, run, g))
-                .map(|(p, _)| (p, Color::hex("#ffc145"), BlipIcon::Race, Some("Gate".into()))),
+                .map(|(p, _)| (p, Color::hex("#ffc145"), BlipIcon::Race, Some(tr!("mission.marker.gate")))),
             _ => None,
         };
         if let Some((p, color, icon, label)) = dest {
@@ -2342,7 +2412,10 @@ impl Freeway {
                     glow: Default::default(),
                 });
             } else if kind != "enemy" {
-                let label = def.spawn.get(a.spawn).and_then(|s| s.name.clone());
+                let label = def
+                    .spawn
+                    .get(a.spawn)
+                    .and_then(|s| s.name.as_deref().map(|n| data(&format!("{m}.spawn.{}", key_id(&s.id)), n)));
                 let car = a.entity.and_then(|e| sim.state.entities.get(e)).is_some_and(|e| e.vehicle.is_some());
                 let lift = if car { 2.4 } else { 2.2 };
                 ui.markers.push(ScreenMarker { pos: p + Vec3::Y * lift, icon, color, label, distance: true });
@@ -2367,21 +2440,26 @@ impl Freeway {
         }
         // The planning board.
         if step.kind == StepKind::Choose {
+            let choice = |o: &ChoiceDef| format!("{sid}.choice.{}", key_id(&o.id));
             ui.screen = Some(Screen {
                 id: "mission/board".into(),
-                title: def.title.to_uppercase(),
+                title: def.title_text().to_uppercase(),
                 tabs: Vec::new(),
                 tab: 0,
-                hints: vec![hint(PadButton::Left, "Look"), hint(PadButton::South, "Choose")],
+                hints: vec![
+                    hint(PadButton::Left, tr!("mission.board.look")),
+                    hint(PadButton::South, tr!("mission.board.choose")),
+                ],
                 body: ScreenBody::Cards(CardRow {
                     cards: step
                         .options
                         .iter()
                         .map(|o| Card {
                             id: o.id.clone(),
-                            title: o.title.to_uppercase(),
-                            subtitle: (o.cost > 0).then(|| format!("${}", o.cost)),
-                            lines: o.lines.clone(),
+                            title: data(&format!("{}.title", choice(o)), &o.title).to_uppercase(),
+                            // (The digits as they are: "$1000".)
+                            subtitle: (o.cost > 0).then(|| tr!("mission.board.cost", cost = o.cost.to_string())),
+                            lines: o.lines.iter().enumerate().map(|(j, l)| data(&format!("{}.line.{j}", choice(o)), l)).collect(),
                             bars: Vec::new(),
                             accent: Color::hex("#ffc145"),
                             icon: Some("jobs".into()),
@@ -2528,7 +2606,7 @@ impl Freeway {
             "objective": step.and_then(|s| s.objective.clone()),
             "elapsed": (run.elapsed * 10.0).round() / 10.0,
             "fails": run.fails,
-            "reason": run.reason,
+            "reason": run.reason.en,
             "flags": run.flags,
             "actors": run.actors.len(),
             "passed": self.missions.passed,
@@ -2538,12 +2616,12 @@ impl Freeway {
 }
 
 /// The fail card's items: Retry, Skip (after three fails), Quit.
-fn fail_items(fails: u32) -> Vec<(&'static str, &'static str)> {
-    let mut v = vec![("retry", "Retry")];
+fn fail_items(fails: u32) -> Vec<&'static str> {
+    let mut v = vec!["retry"];
     if fails >= 3 {
-        v.push(("skip", "Skip"));
+        v.push("skip");
     }
-    v.push(("quit", "Quit"));
+    v.push("quit");
     v
 }
 

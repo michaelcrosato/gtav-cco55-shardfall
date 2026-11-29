@@ -83,6 +83,7 @@ fn every_content_file_loads_and_validates() {
         "district.toml",
         "enemies.toml",
         "frontend.toml",
+        "lines.toml",
         "peds.toml",
         "protagonists.toml",
         "radio.toml",
@@ -97,9 +98,11 @@ fn every_content_file_loads_and_validates() {
     for (p, _) in files(&root().join("content/freeway"), "toml") {
         let rel = p.strip_prefix(root().join("content/freeway")).unwrap().to_string_lossy().replace('\\', "/");
         let mission = rel.strip_prefix("missions/").and_then(|m| m.strip_suffix(".toml"));
-        let listed = match mission {
-            Some(k) => gtf_game::missions::FILES.iter().any(|(key, _)| *key == k),
-            None => known.contains(&rel.as_str()),
+        let lines = rel.strip_prefix("lines/").and_then(|m| m.strip_suffix(".toml"));
+        let listed = match (mission, lines) {
+            (Some(k), _) => gtf_game::missions::FILES.iter().any(|(key, _)| *key == k),
+            (_, Some(k)) => gtf_game::lines::FILES.iter().any(|(name, _)| *name == k),
+            _ => known.contains(&rel.as_str()),
         };
         if !listed {
             errs.push(format!("content/freeway/{rel}: nothing reads it"));

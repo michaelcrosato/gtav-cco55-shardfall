@@ -6,36 +6,43 @@
 mod animation_ui;
 mod animation_watch;
 mod app;
-mod arpg_items;
-mod arpg_tree;
-mod arpg_ui;
 mod asset_ui;
 mod asset_watch;
 mod boot;
 #[cfg(not(target_arch = "wasm32"))]
 mod bridge;
 pub mod config;
+mod coop;
+mod couch;
 mod creature_ui;
 mod creature_watch;
 mod edit;
 mod gfx;
 mod guide_ui;
+mod hub;
 mod hud;
 mod input;
+mod lang;
 mod look_ui;
+mod menu;
+mod motion;
+mod pad_fx;
 mod panel;
 mod platform;
 mod play;
 mod quality;
 mod rooms;
+mod round;
 mod save;
 mod settings;
 mod simhost;
-mod touch;
 mod ui;
 mod uiinput;
+mod voice;
 
 pub use config::{AppConfig, TouchMode};
+
+use pav_ui::{arpg_items, arpg_ui, touch};
 
 fn fatal(msg: &str) -> ! {
     let path = boot::diag().log_path.display().to_string();

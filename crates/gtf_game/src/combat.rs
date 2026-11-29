@@ -971,6 +971,27 @@ fn sound(cue: &str, pos: Vec3, gain: f32) -> SimEvent {
     SimEvent::Sound { cue: cue.into(), pos: Some(pos), gain, pitch: 1.0 }
 }
 
+/// The book's id of weapon `id`'s name (`weapon.<id>.name`).
+pub fn name_id(id: &str) -> String {
+    format!("weapon.{}.name", crate::lines::key_id(id))
+}
+
+impl WeaponDef {
+    /// Its name as shown (the weapon wheel, the gun store), in the player's language.
+    pub fn shown_name(&self) -> String {
+        crate::lines::data(&name_id(&self.id), &self.name)
+    }
+}
+
+/// The book's lines made from `content/freeway/weapons.toml`: each weapon's name
+/// (`weapon.<id>.name`). See `crate::lines`.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    for w in &d.weapon {
+        b.add(name_id(&w.id), &w.name, Some("A weapon's name (gun store): keep model names (P9, C-4R)."));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

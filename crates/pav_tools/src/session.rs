@@ -12,12 +12,16 @@ pub struct Gpu {
     /// The live bridge keeps this device between requests, even when the human UI opens or
     /// closes a stage through a separate session with no GPU.
     studio_mode: pav_core::prop_preview::StudioMode,
-    /// The UI kit's offscreen renderer for `capture hud=true`, made on first use.
-    ui: Option<pav_ui::Offscreen>,
+    /// The UI kit's offscreen renderer for `capture hud=true`, made on first use, and the
+    /// language whose fonts it has.
+    ui: Option<pav_kit::Offscreen>,
+    ui_lang: String,
     /// How long the last scene took the view to build (CPU milliseconds).
     pub view_ms: f64,
     /// The `view.atmosphere` of the last scene: a new preset starts without the last one's rain.
     atmosphere: pav_view::atmosphere::Atmosphere,
+    /// Paints the game UI over captures (made on first use).
+    overlay: Option<pav_ui::headless::Overlay>,
 }
 
 impl Gpu {
@@ -78,6 +82,8 @@ pub struct Session {
     pub feedback: Option<crate::live_feedback::SharedFeedback>,
     /// Live requests share owner 0; independent headless sessions adopt only their own jobs.
     pub(crate) creature_owner: u64,
+    /// The game UI as the tools draw it (`ui`, captures): which windows are open, the device.
+    pub ui: pav_ui::headless::Headless,
 }
 
 /// All tunables reachable by path: `sim.*`, `camera.*`, `view.*`.
@@ -132,6 +138,7 @@ impl Session {
             look: Default::default(),
             feedback: None,
             creature_owner: crate::creature_tools::new_owner(),
+            ui: Default::default(),
         };
         s.sync_camera();
         Ok(s)
@@ -158,6 +165,7 @@ impl Session {
             look: Default::default(),
             feedback: None,
             creature_owner: 0,
+            ui: Default::default(),
         }
     }
 
@@ -184,8 +192,10 @@ impl Session {
                 builder: ViewBuilder::new(),
                 studio_mode: pav_core::prop_preview::StudioMode::World,
                 ui: None,
+                ui_lang: String::new(),
                 view_ms: 0.0,
                 atmosphere: Default::default(),
+                overlay: None,
             });
         }
         Ok(self.gpu.as_mut().unwrap())
@@ -350,8 +360,9 @@ impl Session {
         let frame = self.sim.frame();
         let focus = frame.focus;
         self.camera.snap(focus);
-        let camera = self.camera.clone();
         let view = self.view_for(&frame);
+        self.camera.max_reach = view.camera_reach();
+        let camera = self.camera.clone();
         let events = std::mem::take(&mut self.events);
         let gpu = self.gpu()?;
         gpu.prepare_frame(&frame);
@@ -368,8 +379,9 @@ impl Session {
         let frame = self.sim.frame();
         let focus = frame.focus;
         self.camera.snap(focus);
-        let camera = self.camera.clone();
         let view = self.view_for(&frame);
+        self.camera.max_reach = view.camera_reach();
+        let camera = self.camera.clone();
         let events = std::mem::take(&mut self.events);
         let gpu = self.gpu()?;
         gpu.prepare_frame(&frame);
@@ -383,7 +395,7 @@ impl Session {
     }
 
     /// Renders like [`Session::render`] with the running game's UI (`PlayFrame::ui`, drawn by
-    /// `pav_ui`) over the picture. The flag is false when the scene publishes no `PlayFrame`
+    /// `pav_kit`) over the picture. The flag is false when the scene publishes no `PlayFrame`
     /// (then the picture has no UI). Headless: no perf readout, PlayStation glyphs for `Auto`.
     pub fn render_hud(&mut self, width: u32, height: u32) -> Result<(Vec<u8>, bool)> {
         let frame = self.sim.frame();
@@ -392,8 +404,9 @@ impl Session {
         };
         let focus = frame.focus;
         self.camera.snap(focus);
-        let camera = self.camera.clone();
         let view = self.view_for(&frame);
+        self.camera.max_reach = view.camera_reach();
+        let camera = self.camera.clone();
         let events = std::mem::take(&mut self.events);
         let gpu = self.gpu()?;
         gpu.prepare_frame(&frame);
@@ -401,14 +414,27 @@ impl Session {
             gpu.builder.add_events(&events);
         }
         let scene = gpu.build(&frame, &camera, width as f32 / height as f32, &view, focus);
-        let host = pav_ui::HostInfo {
+        let host = pav_kit::HostInfo {
             device: pav_core::input::Device::PlayStation,
             keys: play.app.keys.as_deref(),
             view_proj: Some(scene.camera.proj * scene.camera.view),
             ..Default::default()
         };
-        let Gpu { headless, renderer, ui, .. } = gpu;
-        let ui = ui.get_or_insert_with(|| pav_ui::Offscreen::new(&headless.device, pav_render::capture::OVERLAY_FORMAT));
+        let Gpu { headless, renderer, ui, ui_lang, .. } = gpu;
+        let ui = ui.get_or_insert_with(|| pav_kit::Offscreen::new(&headless.device, pav_render::capture::OVERLAY_FORMAT));
+        // The language's fonts (Noto for other scripts) behind the kit's faces, as the app has.
+        // (Captures are native: a browser build has no headless GPU and no embedded fonts.)
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let lang = pav_core::lines::language();
+            if *ui_lang != lang {
+                pav_ui::fonts::set_extra(pav_kit::add_fonts);
+                pav_ui::fonts::install_embedded(ui.context(), &lang, &[]);
+                *ui_lang = lang;
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = ui_lang;
         let rgba =
             pav_render::capture::render_to_rgba_with(renderer, &scene, width, height, |device, queue, encoder, target| {
                 ui.render(device, queue, encoder, target, (width, height), &play.ui, &host, play.map.as_deref());
@@ -416,11 +442,66 @@ impl Session {
         Ok((rgba, true))
     }
 
+    /// Renders like `render` with the game UI over it (when a game runs: Shardfall, or a
+    /// `pav_core::games` game's HUD lines): the pixels, and what the UI drew (`None` without a
+    /// game). `input` hovers or clicks.
+    pub fn render_ui(
+        &mut self,
+        width: u32,
+        height: u32,
+        input: pav_ui::headless::Input,
+    ) -> Result<(Vec<u8>, Option<pav_ui::headless::Drawn>)> {
+        let frame = self.sim.frame();
+        let focus = frame.focus;
+        self.camera.snap(focus);
+        let view = self.view_for(&frame);
+        self.camera.max_reach = view.camera_reach();
+        let camera = self.camera.clone();
+        let events = std::mem::take(&mut self.events);
+        let gpu = self.gpu()?;
+        gpu.prepare_frame(&frame);
+        if !frame.studio_active() {
+            gpu.builder.add_events(&events);
+        }
+        let scene = gpu.builder.build(&frame, &frame, 1.0, &camera, width as f32 / height as f32, &view, focus);
+        let vp = scene.camera.proj * scene.camera.view;
+        let drawn = has_ui(&frame).then(|| self.ui.frame(frame.game.as_deref(), &frame.hud, vp, width, height, input));
+        let gpu = self.gpu.as_mut().unwrap();
+        let Some(paint) = drawn.as_ref().map(|d| &d.paint) else {
+            return Ok((pav_render::capture::render_to_rgba(&mut gpu.renderer, &scene, width, height)?, None));
+        };
+        let device = gpu.renderer.device().clone();
+        let overlay =
+            gpu.overlay.get_or_insert_with(|| pav_ui::headless::Overlay::new(&device, pav_render::capture::OVERLAY_FORMAT));
+        let rgba = pav_render::capture::render_to_rgba_with(
+            &mut gpu.renderer,
+            &scene,
+            width,
+            height,
+            |device, queue, encoder, target| overlay.paint(device, queue, encoder, target, (width, height), paint),
+        )?;
+        Ok((rgba, drawn))
+    }
+
+    /// The game UI's reading without rendering (no GPU): what is on screen at `width` x
+    /// `height` from the session's camera. `None` without a game.
+    pub fn read_ui(&mut self, width: u32, height: u32, input: pav_ui::headless::Input) -> Option<pav_ui::headless::Drawn> {
+        let frame = self.sim.frame();
+        if !has_ui(&frame) {
+            return None;
+        }
+        self.camera.snap(frame.focus);
+        self.camera.max_reach = self.view_for(&frame).camera_reach();
+        let vp = self.camera.view_proj(width as f32 / height.max(1) as f32);
+        Some(self.ui.frame(frame.game.as_deref(), &frame.hud, vp, width, height, input))
+    }
+
     /// Renders `frame`, a stage the simulation does not hold (a material swatch), from the
     /// session's camera as it is.
     pub fn render_frame(&mut self, frame: &RenderFrame, width: u32, height: u32) -> Result<Vec<u8>> {
-        let camera = self.camera.clone();
         let view = self.view_for(frame);
+        self.camera.max_reach = view.camera_reach();
+        let camera = self.camera.clone();
         let gpu = self.gpu()?;
         gpu.prepare_frame(frame);
         let scene = gpu.build(frame, &camera, width as f32 / height as f32, &view, frame.focus);
@@ -432,8 +513,9 @@ impl Session {
         let frame = self.sim.frame();
         let focus = frame.focus;
         self.camera.snap(focus);
-        let camera = self.camera.clone();
         let view = self.view_for(&frame);
+        self.camera.max_reach = view.camera_reach();
+        let camera = self.camera.clone();
         let events = std::mem::take(&mut self.events);
         let gpu = self.gpu()?;
         gpu.prepare_frame(&frame);
@@ -452,4 +534,11 @@ impl Session {
     pub fn focus(&self) -> Vec3 {
         self.sim.state.focus
     }
+}
+
+/// A game's UI is on screen: Shardfall's, or a `pav_core::games` game's HUD lines.
+pub fn has_ui(frame: &RenderFrame) -> bool {
+    // A game that presents itself (`PlayFrame`) draws its own UI with the UI kit (`render_hud`).
+    frame.present.is_none()
+        && (frame.game.is_some() || !frame.hud.lines.is_empty() || frame.hud.plaza.is_some() || frame.hud.drive.is_some())
 }

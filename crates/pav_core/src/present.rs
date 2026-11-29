@@ -1,7 +1,7 @@
 //! What a game shows and plays beyond the world itself, as plain data: the UI model (HUD, menus,
 //! wheels, phone, banners...), things to draw from game state, the camera, the atmosphere, the
 //! audio scene, the map picture and requests to the host (save files, settings). A game builds a
-//! [`PlayFrame`] each tick in `Game::present`; the engine's view, UI kit (`pav_ui`) and synth draw
+//! [`PlayFrame`] each tick in `Game::present`; the engine's view, UI kit (`pav_kit`) and synth draw
 //! and play it, and tools read it as JSON — so a game needs no window, GPU or audio code, and
 //! everything it shows is checkable without a display (PLAN.md §6.5 E4).
 
@@ -1177,6 +1177,22 @@ pub struct AppRequests {
     pub mouse_look: bool,
     /// The player's display settings (a new `serial` means new ones): apply them.
     pub display: Option<DisplayRequest>,
+    /// The DualSense's light bar and adaptive triggers ([`PadExtras`]).
+    pub pad: PadExtras,
+}
+
+/// The DualSense's extras a game asks for (AI Hub Catalogue v1, *The DualSense*). The host sends
+/// them only through 52in1 (`AIHubSettings.dualsense`), only while the player allows each, and
+/// gives them back when the round ends; the game never opens the controller itself.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PadExtras {
+    /// The light bar's colour, `#rrggbb`; empty gives it back to the hub (the cabinet's glow).
+    pub light: String,
+    /// The adaptive triggers' effects as 52in1's JSON (`{"kind":"resist","from":0.1,
+    /// "strength":0.4}`, `weapon` with `to`, `vibrate` with `frequency`); empty lets it go.
+    pub left_trigger: String,
+    pub right_trigger: String,
 }
 
 /// Display settings a game asks its host for (PLAN §5.9's Display page). Full screen and v-sync
@@ -1292,4 +1308,77 @@ pub struct SaveRequest {
 pub struct SettingsRequest {
     pub serial: u64,
     pub json: Arc<String>,
+}
+
+/// The UI kit's own words (`pav_kit`: the map's legend, toggles, the loading card), as lines of a
+/// game's book: id, English and a translator's note. A hook game adds them to its book
+/// ([`kit_lines`]) so the kit speaks the player's language with the rest of the game.
+pub const KIT_WORDS: &[(&str, &str, &str)] = &[
+    ("kit.on", "ON", "A setting switched on: a toggle's value."),
+    ("kit.off", "OFF", "A setting switched off: a toggle's value."),
+    ("kit.legend", "LEGEND", "The heading of the map's key to its markers."),
+    ("kit.tip", "TIP", "The word before a tip on the loading card."),
+    ("kit.loading", "LOADING", "The loading card's word beside its spinner."),
+    ("kit.cash", "CASH", "The results card's label for the money a mission paid."),
+    ("kit.blip.dot", "Point of interest", "A map marker's kind, in the map's legend."),
+    ("kit.blip.mission", "Mission", "A map marker's kind, in the map's legend."),
+    ("kit.blip.waypoint", "Waypoint", "A map marker's kind: the player's own mark."),
+    ("kit.blip.objective", "Objective", "A map marker's kind, in the map's legend."),
+    ("kit.blip.enemy", "Enemy", "A map marker's kind, in the map's legend."),
+    ("kit.blip.ally", "Ally", "A map marker's kind, in the map's legend."),
+    ("kit.blip.police", "Police", "A map marker's kind, in the map's legend."),
+    ("kit.blip.helicopter", "Helicopter", "A map marker's kind, in the map's legend."),
+    ("kit.blip.vehicle", "Vehicle", "A map marker's kind, in the map's legend."),
+    ("kit.blip.shop", "Shop", "A map marker's kind, in the map's legend."),
+    ("kit.blip.gun", "Gun store", "A map marker's kind, in the map's legend."),
+    ("kit.blip.garage", "Garage", "A map marker's kind: a respray garage."),
+    ("kit.blip.safehouse", "Safehouse", "A map marker's kind: where a crew member saves."),
+    ("kit.blip.hospital", "Hospital", "A map marker's kind, in the map's legend."),
+    ("kit.blip.activity", "Activity", "A map marker's kind, in the map's legend."),
+    ("kit.blip.race", "Race", "A map marker's kind, in the map's legend."),
+    ("kit.blip.jump", "Stunt jump", "A map marker's kind, in the map's legend."),
+    ("kit.blip.collectible", "Collectible", "A map marker's kind, in the map's legend."),
+    ("kit.blip.heist", "Heist", "A map marker's kind, in the map's legend."),
+];
+
+/// Adds the UI kit's words ([`KIT_WORDS`]) to a game's line book.
+pub fn kit_lines(book: &mut crate::lines::Book) {
+    for (id, english, note) in KIT_WORDS {
+        book.add(*id, *english, Some(note));
+    }
+    for id in ["kit.on", "kit.off"] {
+        book.max.entry(id.into()).or_insert(5);
+    }
+}
+
+/// One of the kit's words in the player's language, in reading order: the game's book when it
+/// has the line, else the English.
+pub fn kit_word(id: &str) -> String {
+    let english = KIT_WORDS.iter().find(|w| w.0 == id).map_or(id, |w| w.1);
+    crate::lines::or_original_logical(id, english)
+}
+
+/// The map legend's word for a kind of marker (`kit.blip.*`).
+pub fn blip_word(icon: BlipIcon) -> String {
+    kit_word(match icon {
+        BlipIcon::Dot => "kit.blip.dot",
+        BlipIcon::Letter(_) => "kit.blip.mission",
+        BlipIcon::Waypoint => "kit.blip.waypoint",
+        BlipIcon::Objective => "kit.blip.objective",
+        BlipIcon::Enemy => "kit.blip.enemy",
+        BlipIcon::Ally => "kit.blip.ally",
+        BlipIcon::Police => "kit.blip.police",
+        BlipIcon::Helicopter => "kit.blip.helicopter",
+        BlipIcon::Vehicle => "kit.blip.vehicle",
+        BlipIcon::Shop => "kit.blip.shop",
+        BlipIcon::Gun => "kit.blip.gun",
+        BlipIcon::Garage => "kit.blip.garage",
+        BlipIcon::Safehouse => "kit.blip.safehouse",
+        BlipIcon::Hospital => "kit.blip.hospital",
+        BlipIcon::Activity => "kit.blip.activity",
+        BlipIcon::Race => "kit.blip.race",
+        BlipIcon::Jump => "kit.blip.jump",
+        BlipIcon::Collectible => "kit.blip.collectible",
+        BlipIcon::Heist => "kit.blip.heist",
+    })
 }

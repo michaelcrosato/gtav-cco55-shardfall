@@ -33,7 +33,14 @@ roadwork and a swap in a harbor warehouse. Leave it alone on the title screen an
   Shields; a gun store, a body shop, a convenience store, safehouses and three save slots.
 - **10-foot, controller-first UI:** PlayStation glyphs by default (Xbox and keyboard glyphs
   follow the last device), a HUD with a radar and GPS route, the pause menu with the map, the
-  phone, the wheels and big type everywhere; an on-screen FPS readout you can hide.
+  phone, the wheels and big type everywhere; an on-screen FPS readout you can turn on.
+- **On 52in1:** rounds for up to four players: parallel and ghost ("earn the most cash before time
+  runs out", each crook from the same start with a fast car) and six moments (two stunt jumps, an
+  escape, a repo run, a dock shootout and a sprint race); the player's 52in1 volumes; the
+  DualSense's light bar (the crook's colour, police lights in a chase), adaptive triggers
+  (throttle, brake, a gun's break), haptics and touchpad ([`docs/gtf/HUB.md`](docs/gtf/HUB.md)).
+- **Every word from a line book:** 974 lines ready for 52in1's languages, right-to-left
+  included; `?lang=CODE` in the browser.
 - **Attract mode:** ten seconds idle on the title or menus and the game plays itself through
   seven vignettes (a golden-hour cruise, a police chase, a dock gunfight, a character switch, a
   stunt jump, city life, the heist getaway); any input returns at once. Phones and tablets run
@@ -77,6 +84,10 @@ Linux (Ubuntu 24.04) with Rust 1.98.1; `scripts/setup-linux.sh` installs the sys
   `dist/GrandTheftFreeway-BX.html` (needs the `wasm32-unknown-unknown` target and
   `wasm-bindgen-cli` 0.2.129).
 - `scripts/build-windows.sh` cross-compiles the Windows `.exe` and zips it (mingw-w64).
+- `scripts/gtf-hub-package.sh --model NAME --effort LEVEL` makes the 52in1 package: the page with
+  52in1's head (`content/freeway/hub.json`), three covers, the hub's checker, a zip in
+  `target/hub/`. `scripts/gtf-browser-check.mjs`, 52in1's `scripts/hub-check.mjs` and
+  `scripts/hub_session.mjs` check it in a browser ([`docs/gtf/HUB.md`](docs/gtf/HUB.md), *Testing*).
 - `cargo test -p gtf_game` runs the game's suites; the long bot runs are `#[ignore]`d (`cargo
   test -p gtf_game --test missions -- --ignored`).
 
@@ -97,6 +108,7 @@ JSON), `play bot=true seeds=3` (mission bots), `perf view=all` (budgets at the r
 | [`PLAN.md`](PLAN.md), [`PROGRESS.md`](PROGRESS.md) | the plan and the record of its execution |
 | [`docs/gtf/HANDOFF.md`](docs/gtf/HANDOFF.md) | how to extend the game: architecture and how to add each kind of thing |
 | [`docs/gtf/MISSIONS.md`](docs/gtf/MISSIONS.md) | the mission language |
+| [`docs/gtf/HUB.md`](docs/gtf/HUB.md) | the game on 52in1: the page, rounds, moments, settings, the DualSense, the package |
 | [`docs/gtf/ENGINE_ANALYSIS.md`](docs/gtf/ENGINE_ANALYSIS.md) | the engine evaluation |
 
 ## Credits
@@ -118,21 +130,23 @@ brands in it are fictional.
 - **SOURCE:** *Grand Theft Auto V* — Rockstar North / Rockstar Games, 2013 (PlayStation 3, Xbox 360;
   later PlayStation 4, Xbox One, PC, PlayStation 5, Xbox Series X|S).
 - **GAME ENGINE:** Pavilion engine from the Shardfall repository,
-  https://github.com/michaelcrosato/shardfall, pinned at commit
-  `0098196140d279979b622ee4373cf498d95fc9e1` ("Co-op plan on hold (#74)", 2026-10-16), workspace
-  version 0.1.0: Rust 1.98.1, wgpu 30 (WebGPU in the browser, Vulkan/DX12 native), rapier3d 0.36,
-  egui 0.36, glam 0.33, cpal 0.18, gilrs 0.11. Handoff route: `START_HERE.md` →
-  `docs/MAKE_A_GAME.md`, extended per PLAN.md §6.
+  https://github.com/michaelcrosato/shardfall, first pinned at commit
+  `0098196140d279979b622ee4373cf498d95fc9e1` ("Co-op plan on hold (#74)", 2026-10-16) and updated
+  on 2026-11-29 to `d199a741ff91de1283322ff2abdddda8b74d0887` ("On 52in1's wall: v10 (the map
+  fix) replaces v9 (#107)", 2026-11-19; `docs/ENGINE_UPSTREAM.md`), workspace version 0.1.0: Rust
+  1.98.1, wgpu 30 (WebGPU in the browser, Vulkan/DX12 native), rapier3d 0.36, egui 0.36, glam
+  0.33, cpal 0.18, gilrs 0.11. Handoff route: `START_HERE.md` → `docs/MAKE_A_GAME.md`, extended
+  per PLAN.md §6.
 - **Environment:** Claude Code (container builds 2.1.302 for planning, 2.1.310 for building) in
   Anthropic-managed cloud sessions started from the Claude desktop app. Linux: Ubuntu 24.04.5 LTS,
   4 vCPU, 15 GB RAM, no GPU — headless captures render on Mesa lavapipe (software Vulkan); browser
   checks run in headless Chromium via Playwright (SwiftShader WebGPU); native window checks run
   under Xvfb; the Windows build is cross-compiled with mingw-w64 and smoke-tested under Wine.
   Player targets: Windows on an NVIDIA RTX 3060 Ti, and WebGPU browsers (Chrome, Edge).
-- **Model and Effort Level:** AI lab: Anthropic (Claude). Planning and building both ran at
-  reasoning effort **max** (confirmed from the sessions' metadata). The exact model is stated in
-  the delivery chat report, not here: this environment keeps model identifiers out of repository
-  files.
+- **Model and Effort Level:** AI lab: Anthropic (Claude). Planning, building and the 2026-11-29
+  update ran at reasoning effort **max** (confirmed from the sessions' metadata). The exact model
+  is stated in the delivery chat report (and in the 52in1 page's `hub:model`), not here: this
+  environment keeps model identifiers out of repository files.
 
 The engine evaluation — what was used, what wasn't and the one change we would make — is in
 [`docs/gtf/ENGINE_ANALYSIS.md`](docs/gtf/ENGINE_ANALYSIS.md).

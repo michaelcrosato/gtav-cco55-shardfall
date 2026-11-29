@@ -5,33 +5,33 @@ Definition of Done evidence, log decisions and open issues. Keep "Now" current �
 resumed or compacted session reads first.
 
 ## Now
-- **Phase (2026-10-25, session 5): done — M0-M10 complete** and every Definition of Done row
-  (D1-D16) checked with evidence from this run (the table below).
+- **Phase (2026-11-29, session 6): `UPDATE_PLAN.md` done — U0-U6 complete**, rows A1-A12 below
+  checked with evidence from this run. The engine is upstream Shardfall `d199a74` with our
+  extensions (E1-E15); the game meets 52in1's standards and its package passes the hub's checks.
 - **Delivered:**
-  - `dist/GrandTheftFreeway-BX.html` — the single-file browser build, committed once, 14.2 MB,
-    with the Source Information block in its header comment.
-  - `dist/GrandTheftFreeway-BX-windows.zip` — the Windows `.exe`, from
-    `scripts/build-windows.sh`; sent, not committed.
-- **Docs:** `README.md`, `docs/gtf/ENGINE_ANALYSIS.md`, `docs/gtf/HANDOFF.md` and
-  `docs/gtf/MISSIONS.md`. `HANDOFF.md` is the page for whoever comes next.
-- **Final verification** (M10, release, `out/final/`; every step exit 0):
-  - Checks: fmt, WGSL, workspace clippy and wasm clippy clean.
-  - Tests: 737 passed, 0 failed.
-  - Perf: all 37 views within budget (frame build at most 2.57 ms, tick at most 1.99 ms).
-  - Soaks: traffic ×2, peds, roam and attract ×2 (30 minutes each) all ok.
-  - Browser: the desktop and phone flows pass, and the sim takes 2.58 ms a tick in the
-    busiest view.
-  - Windows: the build boots under Wine and plays the attract loop.
-- **Bots** (M9's bug bash, release, five seeds): every story mission (the heist both ways) and
-  every activity wins on seeds 1-5 (`out/m9/bash2/`).
-- **Open issues** (below) are polish and bot robustness, not blockers. The ones a player might
-  notice:
-  - a junction box that locks in dense traffic;
-  - the death camera against a wall;
-  - no heat haze;
-  - opaque helicopter canopies.
-- **Branch / PR:** `claude/keen-cerf-g5vksy`, draft PR #2, its description current to the
-  delivery.
+  - `target/hub/Grand-Theft-Freeway-BX-package.zip` — the 52in1 package (the page with 52in1's
+    head and three covers), from `scripts/gtf-hub-package.sh`; sent, not committed.
+  - `dist/GrandTheftFreeway-BX.html` — the single-file browser build of the final code (the
+    standalone page: no hub head), committed three times this run (Decisions).
+- **Checks at the end** (A10 and the Log): 52in1's `hub-check.mjs` all 11 cases and its
+  `--settings` run on the final page;
+  the harness at 4 players; real two-player sessions; the checker (124 checks, no ✗ or !); the
+  browser check at three sizes in the three test languages; fmt, WGSL, workspace and wasm clippy
+  clean; every crate's tests; the moments and the story and activity bots on seeds 1-5.
+- **On 52in1.com since 2026-11-29**, at the owner's word in this session: 52in1 `3ef2a077`
+  ("Bring in Grand Theft Freeway-BX…"), imported with `pnpm ingest`, translated into the first
+  nine languages with Sonnet 5.5 at medium ($8.56 for its 974 lines, $0.15 for its catalogue
+  text), checked on the page as it is on the wall, deployed by Workers Builds (build `4d44ee4e`,
+  success, 10:11 UTC).
+- **Next, the owner's:** `pnpm strips:upload` in 52in1 for the covers' big frames (needs
+  wrangler), whether the game joins a hand-picked shelf (`SPOTLIGHT`), and the offer upstream
+  (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
+- **Open issues** (below): the page ships without `wasm-opt` (binaryen 108); the old list
+  (junction boxes, chaotic bot chases, the death camera by walls, no heat haze, opaque canopies).
+- **Branch / PR:** session 6 is in `main` as one squashed commit (PR #3, merged at the owner's
+  word on 2026-11-29). Its 78 commits, whose hashes this file and the docs cite, stay on the
+  branch `claude/upbeat-ramanujan-w80k8n` and on PR #3 (Decisions). The next session starts
+  from `main`.
 
 ## Milestones (PLAN.md §9 has the full task lists and acceptance criteria)
 - [x] **M0 Bootstrap** — engine vendored; baseline tests; E1 registry, `pav_tools::cli`, `pav_app`
@@ -416,6 +416,46 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
 | D14 Docs | ✔ | `README.md` (the game, how to play, controls, building, credits, Source Information); `docs/gtf/ENGINE_ANALYSIS.md` (§12.2: what we used and how well it served, what we didn't use and why, the one change, the report back, numbers, the `engine:` commits to upstream, the systems table of D16); `docs/gtf/HANDOFF.md` (architecture, a tick, scenes, modules; how to add a district, a landmark, a mission, a vehicle, a weapon, a pedestrian archetype, a radio station, an activity, an attract vignette, a reference view; verification commands; where the engine extensions live); `docs/gtf/MISSIONS.md`; the engine's `docs/REFERENCE.md` for every extension and the pointers in `docs/MAKE_A_GAME.md` (`docs_limits.rs` passes in the final run: MAKE_A_GAME 14,857 bytes of 16 KiB, AGENTS.md 19,765 of 32 KiB); `HANDOFF.md`; this file |
 | D15 Delivery | ✔ | 2026-10-25: the branch pushed (`claude/keen-cerf-g5vksy`) and draft PR #2's description current to the delivery (summary, how to play, the checklist); `dist/GrandTheftFreeway-BX.html` committed once (`8eec5d3`, 14,187,564 bytes) — its header comment holds the Source Information block (`git show 8eec5d3:dist/GrandTheftFreeway-BX.html \| head -c 4000 \| grep` finds "Source information", Initial Date, SOURCE, GAME ENGINE, Environment, Model and Effort Level) beside `<meta name="description">`; the HTML and `GrandTheftFreeway-BX-windows.zip` (27,522,262 bytes, the `.exe` with a read-me and the fonts' licences) sent with `SendUserFile`. The zip was run under Wine with lavapipe: boot in 9.1 s on Vulkan, the title, the attract loop after 10 s idle (`out/final/wine/`, screenshots at 60 s and 150 s looked at). The final chat report gives the Source Information block with the model and effort, and the engine analysis summary |
 | D16 Developer demo level | ✔ | `freeway/dev` (the Proving Grounds): a station per engine system the game relies on, each with a two-line sign naming the system and the `gtf` command that checks it — streets and streaming, signals and traffic, pedestrians and crosswalks, parking, the vehicle feel pad, the stunt jump, cover, combat and weapons, heat dispatch, missions (the DSL test missions), the UI gallery, audio and radio. All twelve captured again on the final build and looked at (`out/final/d16/`, `sheet1.png`, `sheet2.png`); `docs/gtf/ENGINE_ANALYSIS.md` §7 has the table of the engine systems used, extended and unused |
+
+## Update phase U0–U6 (`UPDATE_PLAN.md`)
+Started 2026-11-28 (session 6). 52in1 checked again at its main `aceeac6` on 2026-11-29 (a
+shallow fetch of the same checkout): `lib/hub/`, `scripts/hub-check.mjs`, `scripts/ingest.mjs`
+and the session client's checker unchanged since `68fe5d2` (only an about-page test and
+translation fingerprints moved). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hub-check.mjs` and
+`scripts/ingest.mjs` unchanged since the plan's `37e2d82`); upstream Shardfall `main` still
+`d199a74`, so §4.1's trial merge and §4.2's decisions stand.
+
+**The read of 52in1's `lib/hub/`, on the record (2026-11-29).** `add_repo`
+(`michaelcrosato/52in1`, read-only) answered `already_present`; the shallow clone at
+`/home/user/52in1` was moved to `origin/main` `aceeac649c0b` (2026-11-28 23:06 −0700, "Share
+card: every game in my arcade is made by AI"), clean, nothing pushed. The six documents were read
+whole at that commit and the page held against each:
+
+| Document | Bytes | SHA-256 | Held against the page |
+|---|---|---|---|
+| `README.md` (Session Protocol v1) | 26,015 | `c5c41250…` | parallel, ghost, moments, `connect`/`ready`/`time`/`result`, the pasted client 1.4.0: as built (hub-check's 11 cases) |
+| `catalogue.md` (Catalogue v1) | 29,530 | `4bbadd05…` | the head's tags and limits, *Controls*, *The DualSense*, the covers, 25 MiB: `hub:controls` lacked the controller → `fa13e1b` |
+| `languages.md` (Languages v1) | 40,857 | `815d544b…` | the `game-lines` block in `<head>` after the client, ids, plurals, `dev.`, the test languages, the Critical fallbacks; *Size*: measured with the ids, the page with all 79 languages → `--no-names` (Decisions) |
+| `retrofit.md` (parallel) | 4,126 | `96ec9cbd…` | goal 39 ≤ 60, how-to 80 ≤ 80 keys first, `hub:session-minutes` 6, `hub:webgpu required`, six stats named in ≤ 16 characters |
+| `retrofit-moments.md` | 5,607 | `8720555f…` | six moments (≥ 5), 20-45 s (3-60), goals 23-43 characters (≤ 60), verbs from the protocol's list, `moments 1-4` in `hub:multiplayer`, the same start on every copy |
+| `retrofit-settings.md` | 6,131 | `f6fbe458…` | every screen on a pad, Create + Options meaning nothing, the volumes, the extras, `gamepad` in `hub:tags`: the title kept the crook's light ("give the light back on the title screen") → `a2f3d89` |
+
+| Row | State | Evidence |
+|---|---|---|
+| U0 baseline | ✔ | `out/u0/` from a release `gtf` built before the merge: `perf view=all split=true` all 37 views within budget (worst frame build 2.23 ms civic_garage, worst tick 1.80 ms sppd_central; `perf-summary.tsv`); `scripts/gtf-shots.sh` 60 captures (the gallery's ten pages, title and menu, live on foot, roam, three stars, gun store, phone, the pause menu's five tabs, m1's opening, the 37 reference views), looked at as contact sheets (`sheet_0-3.png`); bots on seeds 1–5: the 12 story and activity suites, the 3 street activities and the ignored activity suite pass, the three-star evasion test passes; soaks traffic, peds, roam and attract 600 s each `ok`. **Made this run** (2026-11-28 23:30-23:56 UTC, before the merge `d74f25e`; the binaries copied to `out/u0/bin/`) and shown again on 2026-11-29: `soak_traffic.json` `ok`, 0 stuck cars, 1 AI crash, 3,558 m driven; `soak_peds.json` `ok`, 158 people out, 0 stuck, 2 AI crashes; `soak_roam.json` `ok`, 7 wanted episodes peaking at three stars, all 7 escaped, 6,283 m; `soak_attract.json` `ok`, 2 loops, 16 vignettes, each at least twice, entities and memory flat; no NaN and no falls in any; `shots-run.log` 60 captures, 0 errors; `bots-summary.txt` the missions binary 225 s (12 suites), the street activities 204 s, the evasion test on 5 seeds (cleared on seeds 3-5 in 31-69 s, still pursued at the end on seed 1 and wasted on seed 2, as the test allows: it passes); the four sheets looked at again (front pages, the gallery, live play, the pause tabs, the phone, three stars, the 37 views; the freighter view puts the player in the water, a known issue) |
+| A1 Engine | ✔ | `d74f25e` merges `6e9202c` (`scripts/vendor-update.sh`: upstream `d199a74` over the vendored `0098196`) as its second parent, after `d8a3754` renamed our UI kit `pav_ui` → `pav_kit`; `docs/ENGINE_UPSTREAM.md` pins `d199a74`. §4.2 as decided (vehicles v2 kept, `!hook` guards, one `ui` tool, `plaza_start` in `AppConfig`). After the merge: the gearbox tests follow vehicles v2; a sleeping car with an idle driver no longer piles up impulses (`228d74f`, `12c82f2`); tool help trimmed to keep `tools/list` ≤ 48,000 (`37626ca`); two displaced doc comments (`2d4428d`); stunt ramps off the walk map (`57994e1`) |
+| A2 Checks | ✔ | `cargo fmt --check`, `scripts/check-wgsl.sh` (exit 0), workspace clippy `-D warnings` and wasm clippy (`pav_app`, `gtf_app`) clean; every crate's tests (`out/u1/tests-summary.txt`, `retest-summary.txt`): pav_core 341, pav_world 13, pav_ui 56, pav_kit 18, pav_view 49, pav_render 5, pav_audio 22, pav_app 38, pav_tools 133, gtf_game 174 passed, 0 failed (upstream's new suites included: coop, moments, game_ui, docs_limits) |
+| A3 Upstream's behaviour | ✔ | `pav play scene=starter bot=true seeds=3`: 3/3 won (17.1, 17.2, 14.6 s); the Pavilion plaza (its welcome card and stations), Emberwatch and level 2 (The Powder Keg) captured with Shardfall's HUD and looked at (`out/u1/upstream/`) |
+| A4 The game unchanged | ✔ | Bots on seeds 1–5 from release binaries: the 12 story and activity suites (141 s), the ignored activity suite, the 3 street activities (253 s), and the three-star evasion test (41 s, as U0) pass. `perf view=all split=true`: every view within budget; triangles and draw calls identical in all 37 views; totals −7% frame build, −5% tick. Ten views moved > 10% either way on sub-2 ms timings; re-measured paired with U0's binary (three runs each, `perf-pairs.tsv`), every frame build is within 10% (−14% to +7%), and every tick except freighter (+0.07 ms: 0.15 → 0.22) and pier_night (+0.08 ms, noisy runs), far inside the budget. Soaks traffic, peds, roam and attract 600 s `ok` (no stuck cars, NaN or falls; 1–2 AI crash sites, as U0). Replay tests pass. `scripts/gtf-shots.sh`: 59 of 60 captures pixel-identical to U0's; quay_dead_end differs by one distant pedestrian (the ramps now off the walk map; `out/u1/quay_compare.png`, looked at) |
+| U2 Platform | ✔ | Create + Options (52in1's bar) masked until both are released: lifting Create first no longer presses Options, i.e. the pause menu (`efb31e1`, a test); the touchpad's press reaches the game's pad state (the map); upstream's any-pad remap is in the shared page shell; `pad_fx` stays off for hook games (the game's own rumble) |
+| A5 Builds | ✔ | From a worktree at `23d76c7` (the merge, its fixes, E15): the web page (14.8 MB; wasm 37.5 MB, 11.0 MB gzipped) passes `web-check.mjs` on SwiftShader: desktop boots in 2.2 s, the title at 168 s, the attract loop after its idle at 804 s, Space back to the title (958 s in all); phone (844×390, touch) goes straight into the attract loop, a tap leaves it playing (`attract: a touch; the loop plays on`), the dock fight next; no panic (`out/u1/web-desktop/`, `web-mobile/`, looked at). The Windows build (`scripts/build-windows.sh`, 16 min cold) boots under Wine: `shardfall.exe` (`scripts/smoke-windows.sh`) and `grand_theft_freeway.exe`, which reaches the title at 3.3 s and the attract loop at 13 s (`out/u1/smoke-gtf/screen.png`, looked at) |
+| A6 Languages | ✔ | The line book (`gtf_game::lines`, `content/freeway/lines*.toml`, data lines from each module, the UI kit's own words): 842 lines, 24,397 characters of English (the brief's budget near 30,000; the hub holds at 50,000), every one by id with notes and `max` widths. Every player-facing string goes through it (four agents by area, then a check: `every_line_the_code_names_is_in_the_book`). `scripts/gtf-shots.sh` in `en-XA`, `zh-XC` and `ar-XB` (60 screens each, `out/u3/shots*-*/`, looked at as sheets): `en-XA` shows no plain English but names, words painted in the world and the developer's UI gallery; `zh-XC` draws every line in Noto (no boxes) and wraps inside its boxes (fixed: lines broke only at spaces); `ar-XB` runs right to left, right-aligned in its boxes, numbers the right way round (fixed: a line split across two fonts turned them round). The page carries the `game-lines` block (`html lang="en"`), the nine Noto fonts and the emblem: 19.9 MB before the translations, `<meta charset>` at byte 40. **The size budget** (§5.2), measured with the ids at the end of the run: the book (882 lines, 24,972 characters) costs about 76.5 kB a language, so with all 79 the final page (19.0 MB, without the wasm's names) would be about 23.9 MiB of the 25 MiB hold; the radio's on-screen talk (8,390 characters) would pass it and stays out, as §5.2 provides (Decisions). **Then, measured against 52in1's own translations** (1.6 bytes a character, not the 1.9 first assumed), the radio's DJs and SPNN's anchor joined the book (`5bc09ca`): **974 lines, 30,282 characters**, about 24.2 MiB for the page with all 79 languages. Their lines were looked at on the radio card and in SPNN's subtitles in en-XA, zh-XC and ar-XB; doing so found two kit bugs, fixed (`db09d45` the centred lines between the bottom corners, `9843ec4` right-to-left runs by script). The 60 screens re-taken in the three test languages after the fixes (`out/u8/shots-*`, looked at as sheets and zoomed at the bottom band): the objective and subtitles wrap clear of the minimap, the vehicle card and the phone; Arabic stays inside its boxes |
+| A7 Sessions | ✔ | E15 in the engine (`23d76c7`; the starter game's `tests/rounds.rs`, 4 tests) and the game's rounds (`crates/gtf_game/src/session.rs`, `tests/session.rs`): parallel and ghost score the cash a round earns from empty pockets, the seat's crook kept for the round (`f73ce1d`), the activities offered (`920f50d`). 52in1's own `scripts/hub-check.mjs` on the page (a scratch copy of the 52in1 checkout, SwiftShader): **all 11 cases pass** — parallel 1 and 2 players, 2 with the host leaving; ghost 2, 3 and 4, 3 with the host leaving; moments 1 and 2, 2 with the host leaving; every case at 150 ± 50 ms and 5% loss; and the page on its own (`out/u5/harness/hub-check.log`, `.json`). The harness at 4 players on that network: parallel and moments pass every check (`out/u5/harness/parallel-4.log`, `moments-4.log`); `ready()` 2.2 s after `hello` with one copy, all four ready by 6.2 s. Real sessions, `scripts/hub_session.mjs` with two players through 52in1's own session page (`--page`/`--slug`, `ce6f47b`): parallel, ghost and moments on the local transport and ghost over the WebRTC mesh all play to the hub's results (ghost ~150 messages and 110 KB a seat each way; parallel and moments send nothing; `out/u5/session/hub_session.json`, the screenshots looked at). Its one game error, a pointer-lock request rejected after a slow frame, is fixed (`67cffed`); the other console lines are the hub page reaching hosts this sandbox blocks. Outside a session the page plays as before (hub-check's "on its own"; the browser check) |
+| A8 Moments | ✔ | Six tagged moments with five verbs (jump ×2, escape, park, defeat, race), each a short mission (`content/freeway/missions/mo_*.toml`); `tests/session.rs` checks the page's list is `session::MOMENTS` and that the bot clears each inside its time and doing nothing fails it (seeds 1–5, re-run at the end from a release build: pier-ramp 8.3 s of 20, freeway-gap 6.7/20, lose-the-cops 20.5–20.8/45, repo-run 11.2–19.0/40, dock-shootout 6.8–12.0/40, pretzel-sprint 26.3/45; `out/u6/moments-5.log`). The harness passes moments with 1, 2 and 4 players, and with the host leaving |
+| A9 Settings and controller | ✔ | `AIHubSettings` music and effects multiply the game's music and loops (`hub::volumes`, its test; `4701266`); hub-check `--settings` finds `AIHubSettings` with a DualSense connected, hears the player turn music and effects down, and sees no errors. The DualSense extras: the light bar and adaptive triggers asked as `AppRequests::pad` (`dualsense.rs`, its test) and sent only as the player allows (`pad_fx` test `a_hook_games_extras_go_only_where_the_player_allows`); haptics are the game's rumbles, reaching the browser's pads (`bbb109f`); the touchpad's press opens the map (U2). Every screen works on a pad (the game is controller-first: M-phase D-rows; the gallery and the pause menu driven with `input press=`). **52in1's `hub-check --settings` passes all ten checks on the final page** (`out/u7/hub-check-settings.log`, `.json`): on its own it draws, has no errors, and Cross or Options changes the first screen as Enter does (98% each, 5% left alone); on the wall it finds `AIHubSettings` with a DualSense, hears the music and effects turned down, reads the pad 322 times while its buttons are pressed and still draws. It first failed on SwiftShader; the two engine fixes that made it pass (`c303b74`, `2dbbf2a`) are in Decisions. From reading `retrofit-settings.md` whole: the title, the front menus, the loading cards and the attract loop now give the light back to 52in1 and let both triggers go (`a2f3d89`; the frontend test checks the title's and play's), and `hub:controls` names the controller (`fa13e1b`) |
+| A10 Package | ✔ | `scripts/gtf-hub-package.sh --model "…" --effort max` → `target/hub/package/` (the page and `covers/grand-theft-freeway-bx/0-2.jpg`) and `target/hub/Grand-Theft-Freeway-BX-package.zip` (15.1 MB as delivered; 15.8 MB before `--no-names`). **The checker**, `lib/hub/catalogue-check.mjs` from 52in1 `68fe5d2`: the game passes its 124 checks, compared with the 3,236 games on the wall, no ✗ and no ! (`out/u5/`). **The final page** (SHA-256 `5dde645f…`, after the pad latch and the software renderer's diet) passes everything again (`out/u7/`): hub-check's 11 cases, its `--settings` run (A9), the harness at 4 players on the poor network (parallel and moments, ready by 6.6 s), the checker, real two-player sessions through 52in1's session page (local parallel, ghost, moments and WebRTC ghost all `ok`, ghost ~100-170 messages each way; no page error of the game's) and **the browser check** (`scripts/gtf-browser-check.mjs`): 1600 × 900 in en-XA, 2100 × 900 in zh-XC, 1200 × 900 in ar-XB each fill the window (canvas = window), show the language and log no console errors; the title at 81–112 s on SwiftShader, the boot in 1.6 s (`out/u7/browser/`, looked at). **The page as delivered** (SHA-256 `face2892…`, 2026-11-29: the title giving the light back, `hub:controls` naming the controller, no function names in the wasm) passes everything once more (`out/u8/`, `summary.txt`: every step exit 0): the checker (124 checks at 52in1 `aceeac6`, no ✗), hub-check's 11 cases, `--settings` all ten (the pad read 322 times while pressed), the harness at 4 players (parallel and moments, every check ✓, the four copies ready 4.1-6.5 s after the round opens), the browser check (the title at 82-115 s; the three frames looked at: `[PRÉSS ÁÑY BÚTTÓÑ ·······]`, Chinese characters across the wide window, Arabic right to left) and the two-player sessions (local parallel, ghost, moments and WebRTC ghost all `ok`; their console lines are the hub page reaching hosts this sandbox blocks and, once, 52in1's own tab-liveness probe, `assets/js/account/plays.js`, finding a closed tab's blob gone). **The page** is 19.0 MB (19,019,521 bytes, 19.9 MB before `--no-names`; the hub holds 25 MiB), `<meta charset>` first, the session client 1.4.0 unmodified (hub-check's pasted-client check), `hub:effort max`. **The line book**: 882 lines, 24,972 characters of English with the sessions' and moments' lines (842 and 24,397 at U3; the brief's budget near 30,000; the hub's hold 50,000). **The covers**, taken by the game (`scripts/gtf-hub-covers.sh`), looked at: the title screen over the city, the Freeway Gap jump in the air over the harbor road, the Pretzel sprint under Route 404 (1920 × 1440 baseline JPEG q90, 240–400 KB). **The page as delivered, the radio in its book** (SHA-256 `e5003b8b…`, 19,042,784 bytes; `out/u9/`, every step exit 0): the checker (124 checks), hub-check 11 of 11, `--settings` all ten, the harness at 4 players (parallel and moments, every check ✓), the browser check (the title at 85-117 s; the three frames looked at) and the two-player sessions (all four `ok`). The covers: `0.jpg` the title (unchanged), `1.jpg` the Freeway Gap jump (its objective now on two rows), `2.jpg` the three-star night under the SPPD helicopter (new), looked at full size and as the wall's 640 × 480 copies; the zip 15,221,984 bytes |
+| A11 Docs | ✔ | `README.md` (52in1 play and the line book among the features, the package and its checks, the new pin in Source information), `docs/gtf/HUB.md` (new: the page, the settings, the DualSense, a round, the moments, languages, testing, the package and the owner's commands), `HANDOFF.md` (rewritten for this run), `docs/gtf/ENGINE_ANALYSIS.md` (§6b: what the update taught us and the offer upstream in order, UPDATE_PLAN.md §4.5), `docs/AI_HUB.md` (*Hook games (E15)*), `docs/MAKE_A_GAME.md` (`Game::round`, still under 16 KiB), `PROGRESS.md` (these rows, Decisions, Open issues, the Log) |
+| A12 Delivery | ✔ | Sent to the user: `target/hub/Grand-Theft-Freeway-BX-package.zip` (15.8 MB: `package/games/Grand-Theft-Freeway-BX.html` and `package/covers/grand-theft-freeway-bx/0-2.jpg`) and the rebuilt `dist/GrandTheftFreeway-BX.html` (19.9 MB; boots in 1.6 s and reaches its title on SwiftShader with no errors, `out/u7/dist-title.png`), both again after the two late engine fixes. The package once more on 2026-11-29 after the last round (15.1 MB; the page `face2892…`, the covers byte-identical to those looked at). `dist/GrandTheftFreeway-BX.html` rebuilt at the very end from the final code and committed a third time (2.1 s boot, the title at 90 s, no errors; `out/u9/dist-title.png`, looked at; Decisions) and sent again. Draft PR #3's description brought up to the run's end. The final report gives `pnpm ingest PATH/TO/package` (with `--dry-run` first) and `node scripts/translate.mjs --games games/Grand-Theft-Freeway-BX.html` and `--catalogue grand-theft-freeway-bx` (Sonnet 5.5, never Opus), as `docs/gtf/HUB.md` does. End-of-run verification (`out/u6/`): fmt, WGSL (7/7), workspace clippy and wasm clippy clean; every crate's tests: pav_core 345, pav_world 13, pav_ui 56, pav_kit 18, pav_view 49, pav_render 5, pav_audio 22, pav_app 40, pav_tools 133, gtf_game 185 passed, 0 failed; from a release build, the six moments cleared on seeds 1-5 (the times as A8's, repo-run 11.2-19.0 s, dock-shootout 6.8-12.0 s) and the 12 story and activity suites on seeds 1-5 (134 s). **Onto 52in1 at the owner's word** (2026-11-29, Decisions): `pnpm ingest` (the page byte-identical, its covers' 640 × 480 copies, `data/added.json`, `source-dates.json`, `import-registry.json`); translated as it came in, Sonnet 5.5 at medium: its 974 lines in each of the first nine languages ($8.56, 63 calls) and its catalogue text ($0.15), one Bengali colour tag taken out by hand; checked on the page as it is on the wall (catalogue-check 124, hub-check 11 of 11, `--settings`, the new `--lines` in en-XA, the title in fr, ru and ar looked at); `pnpm test` 1,228 pass, 0 fail on Node 24; its PATCH-NOTES line; pushed as 52in1 `3ef2a077` (rebased on another session's `1b1e3140`, nothing left behind) and deployed by Workers Builds (build `4d44ee4e`, success, 10:11 UTC) |
 
 ## Decisions
 - 2026-10-17 — Vehicles (E9): okami_kaze is AWD (the plan's example said RWD; RWD could not make
@@ -881,8 +921,152 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
     and without it differ in 0 pixels (`out/m9/cull/`) — but building them cost the CPU about
     30 µs a car: downtown_street went from 5.26 ms a frame (over its 4 ms budget on this
     container) to 1.7 ms.
+- 2026-11-28 (session 6) — **Cloud setup lives in a cloud environment, not in the hook.** A
+  personal environment for this repository, `gtav-cco55-shardfall`, has a setup script that
+  installs, before Claude starts: the pinned toolchain (rustfmt, clippy, the windows-gnu and
+  wasm32 targets), the hook's packages, mingw-w64, `xwd`, Wine, wasm-bindgen 0.2.129 and the
+  creature compiler. The hook and the shardfall MCP server start together, so a toolchain that
+  either of them installs races the other (Log, session 6). The hook and `.mcp.json` are
+  unchanged. The environment's network allows the package registries plus static.rust-lang.org,
+  github.com, release-assets, raw and media.githubusercontent.com, zenodo.org and
+  mocap.cs.cmu.edu (the last four are the motion and asset import tools' sources).
+- 2026-11-29 (session 6) — **The frame-rate readout is off by default** (PLAN.md D11 had it on):
+  52in1's covers are taken on SwiftShader, where it would read under 1 FPS, and a session shows
+  each player the game alone. It stays one HUD setting away (and the gear's on touch); D11 notes
+  the change.
+- 2026-11-29 (session 6) — **A cash round offers the activities, not the story**: the two
+  hold-ups and the Pretzel Run, each once, open from the round's start (in the story they wait
+  for m1); story missions outlast a six-minute round and are not offered. The start is one of two
+  places by the seed (the quay beside the Container Ramp, the beach road lined up with the Pier
+  Ramp), a Kaze beside the player.
+- 2026-11-29 (session 6) — **The DualSense's extras**: the light bar is the crook's own colour,
+  police red and blue at three stars or more, dark red while wasted or busted; R2 resists lightly
+  at the wheel (the throttle), L2 firmly (the brake), and R2 takes 52in1's `weapon` effect with a
+  gun in hand; menus let both go. They go through 52in1 only and only while the player allows
+  each; haptics are the game's rumbles and the touchpad's press is the map.
+- 2026-11-29 (session 6) — **A round keeps the seat's crook and starts with empty pockets.**
+  Switching was open, and each crook keeps a wallet: a switch to Mack scored $2,150 never earned.
+  With pockets empty the HUD's cash is the score; the hospital's bill is $250 or what the player
+  has (no debt), in the story too.
+- 2026-11-29 (session 6) — **The page ships without `wasm-opt`.** Ubuntu's binaryen 108 wrote
+  modules Chromium rejects (`--all-features`), then, with `--detect-features`, pointed
+  wasm-bindgen's externref export at the function table, so the page failed as it started. A
+  newer binaryen downloaded from its releases was not run (this session's permissions refused
+  running a downloaded binary). The page is 19.9 MB (11.0 MB gzipped) inside 25 MiB, and
+  `ready()` comes 2.2 s after `hello` on SwiftShader, so nothing needs it; `build-web.sh` refuses
+  `--wasm-opt` with binaryen 108.
+- 2026-11-29 (session 6) — **The covers are taken by the game itself** (`gtf capture`, the same
+  game and renderer, with the moments' bots driving), not from the page in SwiftShader: the
+  browser could only catch a moment's opening seconds with nobody at the controls, in fifteen
+  minutes. 0: the title screen; 1: the Freeway Gap jump in the air; 2: the Pretzel sprint, later
+  the three-star night under the helicopter (below).
+- 2026-11-29 (session 6) — **Right-to-left text is lifted onto the kit's baseline** (egui sets a
+  row's baseline by its family's first font; Noto Sans Arabic's ascent is 1.37 em, Barlow's
+  1.0): every Arabic line had sat 0.37 em low, its labels on their bars.
+- 2026-11-29 (session 6) — **The browser asks for the pointer lock inside the click.** A frame
+  later can be after Chrome's transient activation ends on a slow GPU (seconds a frame), which a
+  real two-player session showed as a page error.
+- 2026-11-29 (session 6) — **`dist/GrandTheftFreeway-BX.html` committed twice this run**, not
+  once as UPDATE_PLAN asked: the second commit carries the two engine fixes made after the
+  first (the pad latch, the software renderer's diet), so the committed page is the code's. One
+  more 20 MB page in the history was the price of not leaving a stale one.
+- 2026-11-29 (session 6) — **hub-check `--settings` made to pass, by two engine fixes** (it
+  had failed on SwiftShader, first recorded as timing). Measured, not guessed: a frame of the
+  city took ~4 s on SwiftShader whatever the scene or the render scale's last step, Playwright's
+  screenshots waited 27-33 s behind it (the check allows 30), and the game read the pads only
+  in its frames, so the check's 200 ms Cross fell between two reads; a source-level trace showed
+  no pad read at all for 7 s after boot while the first frames compiled. (1) The page shell reads
+  the pads every 16 ms and latches a press for the next frame's every read (the first try lost it
+  to the touchpad read before gilrs). (2) Auto quality on a CPU renderer targets 0.1 MP without
+  outlines (frames ~2.6 s, screenshots 18-24 s; the sun's shadows off changed nothing and stay
+  on). Then all ten `--settings` checks pass. Chromium here exposes only SwiftShader to WebGPU
+  (lavapipe was tried as the adapter and not offered).
+- 2026-11-29 (session 6) — **Two gaps from reading 52in1's retrofit guides whole, fixed.** The
+  title kept the crook's colour on the DualSense's light bar; `retrofit-settings.md` asks for the
+  light back on the title screen. Now every page but play and pause asks for no light and lets
+  both triggers go (the title, the front menus, the loading cards and the attract loop, whose car
+  had stiffened R2 with nobody playing; `a2f3d89`, the frontend test checks both). And
+  `hub:controls` now names the controller, "gamepad to play", in 159 of its 160 characters
+  ("F to take a car", as the session's how-to says; `fa13e1b`). The stats' names (4-16
+  characters), the moments' lengths and goals and every other rule of the six documents held.
+- 2026-11-29 (session 6) — **The line book is about 30,300 characters, the radio's DJs and news
+  anchor included.** UPDATE_PLAN §5.2's size budget: the book "near 30,000 characters", so that
+  the page stays within 25 MiB once the hub adds all 79 languages, with the radio's long talk left
+  out only "if it runs long". Measured rather than taken from the rule of thumb (about 2 KB per
+  1,000 characters, which assumes short ids): each language repeats every id (31 kB of ids for
+  this book), and 52in1's own nine translations (`assets/lang/*.json` at `aceeac6`) average 1.63
+  bytes of text per English character (es-419 1.25, fr 1.27, pt-BR 1.22, id 1.03, zh-Hans 0.99,
+  ar 1.93, ru 2.03, hi 2.46, bn 2.51), about 1.6 across the 79 languages' scripts. An estimate at
+  1.9 bytes first kept the radio out; the measured figure brought it in: the DJs' lines on the
+  radio card and SPNN's intros, headlines, sign-offs and call-ins (92 lines, 5,161 characters,
+  `5bc09ca`). The book is 974 lines, 30,282 characters (30,422 with every plural form): about
+  80 kB a language, the page with all 79 about 24.2 MiB of the 25. SPNN's ads (brand parody) and
+  its live traffic and weather reports stay English flavour, as the billboards do; they would
+  pass the hold. If the hub's pass ever finds it over, languages.md's answer is the first set
+  first.
+- 2026-11-29 (session 6) — **52in1's page leaves out the wasm's function names** (`build-web.sh
+  --no-names`: `wasm-bindgen --remove-name-section`, used by `gtf-hub-package.sh`): 889 KB off
+  the page (19,909,002 → 19,019,521 bytes; the wasm 37.6 → 32.2 MB, 11.09 → 10.42 MB gzipped),
+  room for the translations above. A crash still reports its message and file:line; only the
+  functions' names on the way are lost. `dist/` keeps them (the dist profile's crash reports).
+  The 9.3 MB of data the wasm carries includes other games' content (Shardfall's affixes, the
+  Pavilion plaza) and a 2 MB motion-capture set: cutting them is an engine change for later
+  (Open issues).
+- 2026-11-29 (session 6) — **`2.jpg` is the plan's three-star night under the SPPD helicopter**
+  (UPDATE_PLAN §5), taken with the game's `photo` command: the escape moment at 23:30 with three
+  stars, 16 s without moving, the cruisers and officers closing in on the Kaze, the helicopter
+  overhead under the moon, from a still camera in the road ahead of it (`c33b7d2`; three renders
+  byte-identical). The chase camera had faced away from the pursuers, the moment's bot left them
+  behind, and the attract loop's frames carry the demo card; the Pretzel sprint was the cover
+  until then. The covers now run day, golden hour and night.
+- 2026-11-29 (session 6) — **`dist/GrandTheftFreeway-BX.html` committed three times this run**,
+  not once as UPDATE_PLAN asked: `021cbda` (a slip, with the docs), `08945c7` (the pad latch and
+  the software renderer's diet) and, at the very end, the final code (the radio's lines from the
+  book, the HUD's centred lines between the corners, right-to-left runs by script; it boots in
+  2.1 s and reaches its title at 90 s on SwiftShader with no errors, `out/u9/dist-title.png`,
+  looked at). "Once" could not be had back without a force-push, which CLAUDE.md forbids; a
+  committed page that matches the code was worth one more 20 MB page in the history.
+- 2026-11-29 (session 6) — **The HUD's centred lines wrap between the bottom corners**
+  (`db09d45`, pav_kit). The objective (1,100 px) and the subtitles (1,240 px) were centred without
+  regard to the corners: a long objective ran under the minimap's vitals and onto the vehicle
+  card's line (a DJ's line on the radio card sat on the same row; seen while checking the radio in
+  the test languages). The layout keeps the corners' edges where they reach the bottom band, the
+  lines wrap inside the room between (never under 480), and the vehicle card keeps right of that.
+- 2026-11-29 (session 6) — **A right-to-left line keeps to one script per run** (`9843ec4`,
+  pav_kit). A run with Arabic letters is drawn from the face's twin, whose Latin letters are
+  wider: "Boulevard." in an Arabic DJ line measured 248.6 px on the face and drew 308.4 px on the
+  twin, past its 256 px wrap and the screen's edge (measured with a debug print, since removed).
+  Latin names and numbers now draw on the face, as wide as measured.
+- 2026-11-29 (session 6) — **The game went onto 52in1 at the owner's word.** The goal had said
+  never to ingest ("the owner does that"); after the run the owner asked in this session to add
+  it directly once it met 52in1's protocol. It went in by 52in1's own CLAUDE.md: `pnpm ingest`,
+  the game and its catalogue text translated as they came in (Sonnet 5.5 at medium, the first
+  nine languages, never Opus), its PATCH-NOTES line, `pnpm test` on Node 24 (`.node-version`;
+  `/opt/node24` here), a push to its `main` (which deploys) and the Workers Builds check read
+  through the Cloudflare API (GitHub's check runs are out of this session's tools). The hub's
+  own `--lines` check, new on 52in1's main that morning, ran too.
+- 2026-11-29 (session 6) — **The owner chose to leave the goal's two flagged terms as they are**
+  (asked at 12:12 UTC): the game stays on 52in1 (`3ef2a077`), and `dist/GrandTheftFreeway-BX.html`
+  keeps its three commits on the branch, with no rewrite or force-push. The goal's stop check
+  will keep naming both until the goal is closed or edited.
+- 2026-11-29 (session 6) — **Session 6 goes into `main` at the owner's word, as one squashed
+  commit.** PRs #1 and #2 went in by merge commits, but the repository no longer allows them. A
+  rebase merge would replay the branch without its merge commit `d74f25e` (the engine update)
+  and the 24 conflicts resolved in it; a squash puts the branch's tree into `main` exactly. The
+  branch's 78 commits keep their hashes on `claude/upbeat-ramanujan-w80k8n`, kept for them, and
+  on PR #3 (`git fetch origin pull/3/head`): the hashes this file and the docs cite for session
+  6, and the `engine:` commits for the offer upstream, are found there. `main` gains one copy of
+  `dist/GrandTheftFreeway-BX.html` (the final one), not three. The owner cleared the goal
+  (`/goal clear`) before asking, so its stop check no longer runs; the PR's check-ins are
+  cancelled.
 
 ## Open issues
+- **52in1 (2026-11-29):** the page ships without `wasm-opt` (binaryen 108 breaks it; a newer
+  binaryen is for a session that may run one). On SwiftShader the city still draws at under a
+  frame a second; every 52in1 check passes there, but a real GPU is the player's case.
+- **Small things seen while making the covers:** shell casings are dark cubes, and one passing
+  the lens reads as a big black square (a moment's hold can freeze one there); the freighter
+  reference view puts the player in the water (a developer still, its help tip says so).
 - **The evasion bot is sensitive to the order of events:** one extra random draw elsewhere
   reshuffled the chases and the 3★ test fell to 0 of 5 (the getaway car boxed in by cars pulled
   over for the sirens, then shot at). It passes as committed; a sturdier unstick (shove through,
@@ -943,6 +1127,12 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
   FREEWAY FM 104.04 and the Big Wheel exists: both fixed by the landmarks merge.)
 - **Bot test time:** each story mission takes the bot 1-5 minutes of game time, so the
   `story_*` tests are ignored (run them in release, in parallel).
+- **The 52in1 page's room for every language is about 0.8 MiB** (session 6, Decisions): the
+  line book's long ids cost nearly as much per language as its English. Ways to more room, each
+  for a later session: shorter ids before the game is published (translations are filed under
+  them); leaving other games' content (Shardfall's, the Pavilion plaza's) out of
+  `grand_theft_freeway`'s wasm, an engine change (9.3 MB of data in the wasm); `wasm-opt -Oz` with
+  a binaryen newer than 108. SPNN's ads, traffic and weather can join the book once there is room.
 
 ## Log
 - 2026-10-17 — Planning: engine studied at `0098196`; measured starter bot (3/3 wins), Drift Circuit
@@ -1142,4 +1332,99 @@ and the DoD table. PLAN stays the source of truth: this list says what is missin
     unseen culling.
   - Then `dist/GrandTheftFreeway-BX.html` was committed, both files were sent, the PR
     description was brought up to date, and the final report was given in chat.
+- 2026-11-28 — **Session 6: environment check** (no game or engine code changed). In a fresh
+  container, three things broke the tools:
+  - **A half-installed toolchain.** The SessionStart hook's `cargo build` and the shardfall MCP
+    server's `cargo run` both made rustup install 1.98.1 at once. The installs collided
+    (`detected conflict` on the windows-gnu `rust-std`) and left only rustc and rustfmt: the
+    hook failed after 13.5 s, nothing was built and the MCP server closed. Reinstalled with
+    rustfmt, clippy and the windows-gnu and wasm32 targets; a cloud environment now installs it
+    before Claude starts (Decisions).
+  - **Wine and TMPDIR.** The image now sets `TMPDIR=/tmp`, and Ubuntu's Wine 9.0 aborts at
+    startup (`free(): invalid pointer`) whenever TMPDIR is set: Debian's private wineserver
+    directory code frees the variable's string. `scripts/smoke-windows.sh` unsets it.
+  - **The Chromium wrapper.** The image's headless shell is now a Chrome 158 build behind a
+    wrapper that drops `--use-angle=swiftshader` unless `CHROMIUM_KEEP_GL_SWITCHES=1`. Without
+    the switch the WebGPU device is lost ("Destroyed") as the game first draws, in Playwright's
+    own Chrome 153 too. `scripts/web-check.mjs` sets the variable; `scripts/check-wgsl.sh` draws
+    nothing and passes either way.
+  - **Installed:** mingw-w64, x11-apps (`xwd`) and Wine 9.0 (`scripts/setup-linux.sh`);
+    wasm-bindgen 0.2.129 (the release binary, SHA-256 checked); the creature compiler (`npm
+    ci`; its 6 tests pass).
+  - **Checked** (captures in `out/envcheck/`, looked at):
+    - debug `pav` + `gtf` built cold in 4 min 44 s; `gtf mcp` answers `initialize` and lists
+      86 tools;
+    - `freeway/dev` captured with the HUD on lavapipe; the native window under Xvfb boots in
+      3.4 s and plays the attract loop;
+    - fmt clean; WGSL 7/7 in Tint; clippy `-D warnings` on gtf_game and gtf_app (all targets)
+      and wasm clippy clean; gtf_game 174 passed, 0 failed, 26 ignored;
+    - the web build is byte-identical to the committed `dist/GrandTheftFreeway-BX.html`
+      (SHA-256 `f309a6a4…`); in headless Chromium it boots, shows the title at 90 s and starts
+      the attract loop at 431 s;
+    - the Windows build (4 min 14 s): the game boots under Wine in 5.4 s and plays the attract
+      loop; `scripts/smoke-windows.sh` boots `shardfall.exe` in 0.8 s.
+  - **The next phase planned** (`UPDATE_PLAN.md`), from reviews of upstream Shardfall at
+    `d199a74` (34 commits since the pin) and of 52in1 at `37e2d82` (its `lib/hub/`
+    specifications, checkers and a census of the wall).
+    - A trial merge, replaying upstream's changes on the vendoring commit and merging into this
+      branch, found 24 conflicting files.
+    - Today's page fails 52in1's catalogue checker with 10 errors: `<meta charset>` at byte
+      1,958, no `hub:` tags, the icon `data:,`.
 
+- 2026-11-29 — The engine update and the 52in1 release (U0–U6, `UPDATE_PLAN.md`), decided
+  without escalating:
+  - **Upstream's gearbox tests** (kept by the merge) assumed upstream's torque gearbox; under
+    vehicles v2 the brake pedal reverses once stopped and reverse has half the push, so two tests
+    lift the brake before the stop and back up for longer. The car model is unchanged.
+  - **Fixes found on the way**: a sleeping car with an idle driver stays asleep only while
+    upright and dry (impulses had piled up on its body); stunt ramps are off the walk map
+    (pedestrians stood on the container ramp); Create + Options stay masked until let go; a hook
+    game's rumble reaches the pads in the browser (it was dropped); two displaced doc comments.
+  - **`tools/list` budget**: our merged args are paid for by shorter help for Shardfall's ARPG
+    tools; `capture hud=` stays an alias of `ui=` without a schema entry.
+  - **Perf**: freighter and pier_night tick 0.07–0.08 ms slower than U0 (paired runs), far inside
+    the budget; accepted rather than chased.
+  - **The line book is several files**: `content/freeway/lines.toml` holds the language, the
+    names and the brief; `content/freeway/lines/<area>.toml` the hand-written lines (four agents
+    worked on areas at once); lines from data are made by each data module's `add_lines`. The
+    game gives text in reading order (`tr!` = `lines::logical`) and the UI kit does the
+    right-to-left layout, so markup (`~y~`, `~btn:r2~`) survives every language.
+  - **E15 names a round by its scene** (`<key>/round/<mode>/<seat>`, `<key>/moment/<id>`), so
+    replays, rewind, reset and the tools work unchanged; ghosts are tinted copies of the objects
+    the game names (a hero, a car), so no new view type was needed. The starter game is E15's
+    second implementation and its tests.
+  - **`wasm-opt -Oz` stays opt-in and unused**: binaryen 108 broke the page twice (Decisions);
+    the page ships at 19.9 MB.
+  - **U5's checks, in order:** the harness by hand at 1 player found the broken `wasm-opt` page;
+    52in1's `hub-check.mjs` passed its 11 cases; `hub_session.mjs` (given `--page`/`--slug`)
+    played four real two-player rounds and found the pointer-lock page error; the harness at 4
+    players passed parallel and moments; `--settings` failed only on SwiftShader's timing; the
+    browser check passed its three sizes (its own language match fixed); the checker passed the
+    package against the 3,236 games on the wall.
+  - **Polish on the way:** the FPS readout off by default; the attract loop's caption card
+    shown; the phone without its holder in Contacts; Paloma Customs named from the book;
+    Arabic on the kit's baseline; a round's crook kept and pockets emptied; the hospital bill
+    capped; the activities offered in a round; the covers taken by the game with its bots.
+  - **A slip:** the rebuilt `dist/GrandTheftFreeway-BX.html` went into `021cbda` with the docs
+    (its own `build:` commit was skipped when `git add` warned that `dist/` is ignored, though
+    the file is tracked); left as it is rather than rewriting pushed history.
+  - **The last round (2026-11-29, 07:30-08:25 UTC):**
+    - 52in1's `lib/hub/` was read whole at `aceeac6`, the six documents' hashes recorded. Two gaps
+      were fixed: the title's light bar and `hub:controls`.
+    - The line book's room for every language was measured with its ids. The radio's talk stays
+      out, and the 52in1 page drops the wasm's function names.
+    - The plan's night-chase cover was tried three ways and not taken.
+    - The U0 evidence was shown with its times, and the sheets looked at again.
+    - Every check ran once more on the page as delivered (`out/u8/`).
+    - gtf_game's suite passes after the light fix (185 passed, 0 failed, 26 ignored;
+      `out/u8/gtf_game-tests.log`), and fmt and the wasm clippy (`pav_app`, `gtf_app`) are clean.
+  - **After the hook's second look (2026-11-29, 08:30-10:15 UTC):** the radio's DJs and SPNN's
+    anchor joined the line book (52in1's own translations measured 1.6 bytes a character), two kit
+    bugs found and fixed on the way (the HUD's centred lines between the corners, right-to-left
+    runs by script), the plan's night cover taken with the game's `photo` camera, every check run
+    again on the page (`out/u9/`), and the game put on 52in1 at the owner's word (52in1
+    `3ef2a077`, deployed).
+  - **Into `main` (2026-11-29, from 12:30 UTC):** the owner cleared the goal and asked for this
+    branch to be merged. PR #3 was marked ready; GitHub refused a merge commit (the repository
+    no longer allows them), so it went in squashed. The old branch `claude/keen-cerf-g5vksy`
+    (PRs #1 and #2, all in `main`) could not be deleted: this session's git access refused it.

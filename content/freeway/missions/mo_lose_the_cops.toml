@@ -1,0 +1,28 @@
+# The 52in1 moment lose-the-cops (escape, 45 s; crates/gtf_game/src/session.rs): opened straight
+# into, at the wheel of an Okami Kaze outside Luxe Motors with two stars. Won once the police
+# have lost the player.
+
+key = "mo_lose_the_cops"
+title = "Lose the Cops"
+protagonist = ""
+text = "Lose your two wanted stars."
+start = "spot:luxe_front"
+time = { at = "19:30", lock = true }
+weather = "clear"
+
+[[spawn]]
+id = "kaze"
+vehicle = "okami_kaze"
+at = "spot:luxe_front"
+paint = 1
+driver = "player"
+
+[[step]]
+kind = "lose_heat"
+stars = 0
+objective = "Lose the ~b~cops~s~."
+on_start = [{ heat = 2 }]
+
+[[fail]]
+when = { destroyed = "kaze" }
+reason = "The Kaze was wrecked."

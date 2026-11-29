@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ActivitiesDef;
 use crate::Freeway;
+use crate::tr;
 
 /// How near the gate's point a car must pass (m), and how far off the jump's heading it may
 /// be (degrees).
@@ -57,6 +58,11 @@ impl JumpDef {
         let a = self.heading.to_radians();
         Vec2::new(a.sin(), -a.cos())
     }
+
+    /// Its name's line in the book (`activities::add_lines`).
+    pub fn name_id(&self) -> String {
+        format!("activity.jump.{}.name", crate::lines::key_id(&self.id))
+    }
 }
 
 /// A jump under way: which, seconds since the gate, in the air yet (and for how long), seconds
@@ -84,14 +90,24 @@ pub struct Run {
     pub t: f32,
 }
 
+/// A jump's result on screen: which jump, landed (the first time or again) or not, seconds
+/// shown (real time).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Stunt {
+    pub jump: usize,
+    pub landed: bool,
+    pub first: bool,
+    pub age: f32,
+}
+
 /// The jumps' state.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct JumpState {
     pub flight: Option<Flight>,
     pub run: Option<Run>,
-    /// The last result on screen: title, line, seconds shown (real time).
-    pub banner: Option<(String, String, f32)>,
+    /// The last result on screen.
+    pub banner: Option<Stunt>,
     /// Landed (any jump, any number of times).
     pub landed: u32,
 }
@@ -191,8 +207,8 @@ impl Freeway {
     pub(crate) fn jumps_tick(&mut self, sim: &mut Sim, d: &ActivitiesDef, dt: f32, real: f32, events: &mut Vec<SimEvent>) {
         self.stunt_run(sim, d, dt);
         if let Some(b) = &mut self.activities.jumps.banner {
-            b.2 += real;
-            if b.2 > BANNER {
+            b.age += real;
+            if b.age > BANNER {
                 self.activities.jumps.banner = None;
             }
         }
@@ -238,15 +254,10 @@ impl Freeway {
                         self.activity_done(&format!("jump:{}", j.id));
                         self.activities.jumps.landed += 1;
                         self.pay(j.reward);
-                        let line = if first {
-                            format!("{} · ${}", j.name, j.reward)
-                        } else {
-                            format!("{} · again · ${}", j.name, j.reward)
-                        };
-                        self.activities.jumps.banner = Some(("UNIQUE STUNT BONUS".into(), line, 0.0));
+                        self.activities.jumps.banner = Some(Stunt { jump: f.jump, landed: true, first, age: 0.0 });
                         events.push(SimEvent::Sound { cue: "mission.pass".into(), pos: None, gain: 0.8, pitch: 1.2 });
                     } else {
-                        self.activities.jumps.banner = Some(("STUNT FAILED".into(), j.name.clone(), 0.0));
+                        self.activities.jumps.banner = Some(Stunt { jump: f.jump, landed: false, first: false, age: 0.0 });
                     }
                 } else if (!f.air && f.t < 2.0) || (f.air && f.t < 12.0) {
                     // (Through the gate but never off the ground, or a flight that never ends:
@@ -290,9 +301,22 @@ impl Freeway {
             ui.prompts.clear();
             ui.markers.clear();
         }
-        if let Some((title, line, age)) = &self.activities.jumps.banner {
-            let kind = if title.starts_with("UNIQUE") { BannerKind::Stunt } else { BannerKind::Info };
-            ui.banners.push(Banner { kind, title: title.clone(), subtitle: Some(line.clone()), age: *age, duration: BANNER });
+        if let Some(b) = &self.activities.jumps.banner {
+            let d = super::def().ok();
+            let j = d.as_ref().and_then(|d| d.jump.get(b.jump));
+            let name = j.map(|j| crate::lines::data(&j.name_id(), &j.name)).unwrap_or_default();
+            // (The digits as they are: "$1000".)
+            let cash = j.map_or(0, |j| j.reward).to_string();
+            let (kind, title, line) = match (b.landed, b.first) {
+                (true, true) => {
+                    (BannerKind::Stunt, tr!("activity.stunt.bonus"), tr!("activity.stunt.landed", name = name, cash = cash))
+                }
+                (true, false) => {
+                    (BannerKind::Stunt, tr!("activity.stunt.bonus"), tr!("activity.stunt.again", name = name, cash = cash))
+                }
+                (false, _) => (BannerKind::Info, tr!("activity.stunt.failed"), name),
+            };
+            ui.banners.push(Banner { kind, title, subtitle: Some(line), age: b.age, duration: BANNER });
         }
     }
 }

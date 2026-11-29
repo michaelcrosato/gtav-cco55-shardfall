@@ -31,6 +31,7 @@ pub mod content;
 pub mod cover;
 pub mod daytime;
 pub mod drive;
+pub mod dualsense;
 pub mod enemies;
 pub mod fate;
 pub mod frontend;
@@ -39,6 +40,7 @@ pub mod glass;
 pub mod gps;
 pub mod heat;
 pub mod hud;
+pub mod lines;
 pub mod looks;
 pub mod missions;
 pub mod pad;
@@ -50,6 +52,7 @@ pub mod police;
 pub mod progress;
 pub mod protagonists;
 pub mod radio;
+pub mod session;
 pub mod settings;
 pub mod shops;
 pub mod struck;
@@ -63,7 +66,16 @@ pub mod world;
 use camera::{Look, OrbitCam};
 use frontend::{Action, Ctx, Front, GameMenu, Page};
 use hud::{Note, WheelState};
+use lines::Text;
 use settings::Settings;
+
+/// Words passed by reference (a name kept in the state) for a note or a text message: shown as
+/// they are.
+impl From<&String> for Text {
+    fn from(en: &String) -> Self {
+        Text::raw(en.as_str())
+    }
+}
 
 /// The game's scene key: `load scene=freeway` (the frontend), `freeway/roam` (straight into
 /// free roam), `freeway/dev` (the Proving Grounds), `freeway/attract`, `freeway/gallery`.
@@ -129,6 +141,7 @@ pub fn validate_content() -> Vec<String> {
 
 pub fn register() {
     pav_core::games::register(&ENTRY);
+    lines::install();
 }
 
 /// Seconds the weapon wheel button must be held before the wheel opens (a tap swaps to the last
@@ -146,7 +159,7 @@ fn radio_wheel_ui(def: &radio::RadioDef, w: &WheelState, on: Option<usize>) -> W
         .iter()
         .map(|s| WheelSlot { label: s.name.clone(), icon: "radio".into(), detail: Some(s.freq.clone()), enabled: true })
         .collect();
-    slots.push(WheelSlot { label: "Off".into(), icon: "radio_off".into(), detail: None, enabled: true });
+    slots.push(WheelSlot { label: tr!("hud.radio.off"), icon: "radio_off".into(), detail: None, enabled: true });
     let focus = w.focus.or(on).unwrap_or(def.station.len());
     let center = slots.get(focus).map(|s| format!("{}\n{}", s.label, s.detail.clone().unwrap_or_default())).unwrap_or_default();
     Wheel { id: "radio".into(), slots, focus: Some(focus), center }
@@ -162,6 +175,9 @@ fn ride(sim: &Sim, car: EntityId) -> Option<camera::Ride> {
 /// The game's state (everything that changes during play lives here or in entities).
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Freeway {
+    /// A 52in1 round (`freeway/round/…`, `freeway/moment/…`): its score and stats.
+    #[serde(default)]
+    pub session: Option<session::Session>,
     /// The sub-scene this run was built for (`roam`, `dev`, `attract`, `gallery`; empty = the
     /// frontend).
     pub mode: String,
@@ -341,10 +357,19 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
         Some(name) => Some(views::find(name)?),
         None => None,
     };
-    // `freeway/mission/<key>`: straight into a mission, in its district.
-    let mission = match mode.strip_prefix("mission/") {
-        Some(key) => Some(missions::get(key)?),
-        None => None,
+    // `freeway/mission/<key>`: straight into a mission, in its district; `freeway/moment/<id>`:
+    // a 52in1 moment, the short mission that plays it.
+    let round = pav_core::games::RoundScene::parse(&mode);
+    let mission = match (mode.strip_prefix("mission/"), &round) {
+        (Some(key), _) => Some(missions::get(key)?),
+        (None, Some(pav_core::games::RoundScene::Moment { id })) => {
+            let m = session::moment(id).ok_or_else(|| {
+                let ids: Vec<&str> = session::MOMENTS.iter().map(|m| m.id).collect();
+                anyhow::anyhow!("no moment '{id}' (moments: {})", ids.join(", "))
+            })?;
+            Some(missions::get(m.mission)?)
+        }
+        _ => None,
     };
     let dev = mode == "dev" || mission.as_ref().is_some_and(|m| m.district == "dev");
     let city = match &view {
@@ -359,6 +384,11 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
                 .and_then(|a| anchor::Anchor::parse(a).ok())
                 .and_then(|a| anchor::point(&paloma, &a))
                 .map_or(world::flat(world::SPAWN), world::flat);
+            // A round starts where its seed says (the same on every copy).
+            let start = match &round {
+                Some(pav_core::games::RoundScene::Round { .. }) => session::round_start(sim.state.seed),
+                _ => start,
+            };
             world::build_scene(sim, paloma, start, &[])?
         }
     };
@@ -366,7 +396,7 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
     let mut front = Front::default();
     front.page = match mode.as_str() {
         "roam" | "dev" | "tour" => Page::Play,
-        _ if view.is_some() || mission.is_some() => Page::Play,
+        _ if view.is_some() || mission.is_some() || round.is_some() => Page::Play,
         "gallery" => {
             front.back = Page::Title;
             Page::Gallery
@@ -389,6 +419,7 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
         sky.set_weather(&world, v.weather.as_deref().unwrap_or("clear"), true)?;
     }
     let mut game = Freeway {
+        session: None,
         mode,
         time: 0.0,
         ui_time: 0.0,
@@ -470,6 +501,22 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
     if let Some(m) = &mission {
         game.start_mission(sim, &m.key, false, true, &mut Vec::new())?;
     }
+    let scene = game.mode.clone();
+    match &round {
+        Some(pav_core::games::RoundScene::Round { seat, .. }) => {
+            game.session = Some(session::start_round(&mut game, sim, &scene, *seat));
+        }
+        Some(pav_core::games::RoundScene::Moment { .. }) => {
+            game.session = Some(session::Session::for_moment(scene, game.money));
+            // Straight into play: no title card eating the moment's seconds.
+            game.skip_intro(sim);
+        }
+        None => {}
+    }
+    if round.is_some() {
+        // (The cover script and the browser checks wait for this line.)
+        log::info!("round: playing {}", game.mode);
+    }
     // `freeway/attract`: the loop at once (any input leaves it for the title).
     if game.mode == "attract" {
         game.attract_start(sim, false);
@@ -479,6 +526,16 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
 }
 
 impl Freeway {
+    /// Free roam's objective: a 52in1 round's goal, else the city to explore (with the weapon
+    /// wheel's hint on foot).
+    fn roam_objective(&self, wheel: bool) -> String {
+        match self.session.as_ref().and_then(|s| s.scene()) {
+            Some(pav_core::games::RoundScene::Round { .. }) => tr!("session.objective"),
+            _ if wheel => tr!("hud.objective.explore_wheel"),
+            _ => tr!("hud.objective.explore"),
+        }
+    }
+
     /// Money in (positive) or out, shown beside the cash for a while.
     pub(crate) fn pay(&mut self, delta: i64) {
         self.money += delta;
@@ -486,8 +543,11 @@ impl Freeway {
         self.money_age = 0.0;
     }
 
-    fn note(&mut self, icon: &str, title: &str, body: &str) {
-        self.notes.push(Note { id: self.next_note, icon: icon.into(), title: title.into(), body: body.into(), age: 0.0 });
+    /// A notification: its title and body are lines (`Text::line`, `Text::data`) or words shown as
+    /// they are (a name: `&str`, `String`).
+    fn note(&mut self, icon: &str, title: impl Into<Text>, body: impl Into<Text>) {
+        let (title, body) = (title.into(), body.into());
+        self.notes.push(Note { id: self.next_note, icon: icon.into(), title, body, age: 0.0 });
         self.next_note += 1;
         if self.notes.len() > 3 {
             self.notes.remove(0);
@@ -613,7 +673,8 @@ impl Freeway {
                         && let Err(e) = self.load_game(sim, &json)
                     {
                         log::warn!("load {slot}: {e:#}");
-                        self.note("save", "Can't load this save", "It is damaged or from a newer version");
+                        // (The load menu's own notification: shops.rs.)
+                        self.note("save", Text::line("shop.load.bad.title", &[]), Text::line("shop.load.bad.body", &[]));
                     }
                 }
                 // `phone <app>|home|close` (captures, tools); `menu gun|mods|store|save|load|replay`.
@@ -914,8 +975,8 @@ impl Freeway {
         if let Some(c) = &self.chatter
             && c.age >= radio::CHATTER_LEAD
         {
-            let name = if def.scanner.name.is_empty() { "SCANNER".to_string() } else { def.scanner.name.clone() };
-            return Some(Subtitle { speaker: Some(name), text: c.text.clone(), color: Some(pav_core::Color::hex("#8ab4ff")) });
+            let name = if def.scanner.name.is_empty() { tr!("hud.radio.scanner") } else { def.scanner.speaker() };
+            return Some(Subtitle { speaker: Some(name), text: c.show(), color: Some(pav_core::Color::hex("#8ab4ff")) });
         }
         let a = self.radio.on_air(def, self.radio.clock).filter(|a| !a.dj)?;
         let st = def.station.get(self.radio.on?)?;
@@ -1091,7 +1152,7 @@ impl Freeway {
                     self.last_weapon = self.weapon;
                     self.weapon = p;
                     let (name, icon, detail) = hud::slot(p, self.bat());
-                    self.note(icon, name, detail);
+                    self.note(icon, Text::line(name, &[]), Text::line(detail, &[]));
                 }
             }
             (None, false) => {}
@@ -1308,6 +1369,7 @@ impl Game for Freeway {
             now: self.ui_time,
             game,
             blips,
+            round: self.session.is_some(),
         };
         let mut sounds = Vec::new();
         match self.front.step(input, &mut ctx, real, &mut sounds) {
@@ -1415,6 +1477,10 @@ impl Game for Freeway {
 
     fn post(&mut self, sim: &mut Sim, dt: f32, events: &mut Vec<SimEvent>) {
         self.time += dt;
+        if let Some(mut s) = self.session.take() {
+            s.tick(self, sim);
+            self.session = Some(s);
+        }
         // The camera's shake dies away in a fraction of a second.
         self.shake *= (-6.0 * dt).exp();
         if self.shake < 0.01 {
@@ -1493,7 +1559,7 @@ impl Game for Freeway {
             "time": round(self.time),
             "ui_time": round(self.ui_time),
             "player": player,
-            "weapon": hud::slot(self.weapon, self.bat()).0,
+            "weapon": lines::english(hud::slot(self.weapon, self.bat()).0, &[]),
             "combat": json!({
                 "aiming": self.combat.aiming,
                 "shots": self.combat.shots,
@@ -1538,7 +1604,7 @@ impl Game for Freeway {
             }),
             "radio": radio::def().ok().and_then(|d| self.radio.card(&d, self.radio.clock)).map(|(head, line)| format!("{head}: {line}")),
             "on_air": radio::def().ok().and_then(|d| self.radio.on_air(&d, self.radio.clock)).map(|a| format!("{}: {}", a.speaker, a.text)),
-            "scanner": self.chatter.as_ref().map(|c| c.text.clone()),
+            "scanner": self.chatter.as_ref().map(|c| c.en().to_string()),
             "web": self.web,
             "touch": self.touch,
         })
@@ -1589,7 +1655,7 @@ impl Game for Freeway {
         if let Some(o) = self.street_outcome() {
             return o;
         }
-        if !self.mode.starts_with("mission/") {
+        if !self.mode.starts_with("mission/") && !self.mode.starts_with("moment/") {
             return Outcome::Playing;
         }
         if self.missions.passed > 0 {
@@ -1603,6 +1669,12 @@ impl Game for Freeway {
 
     fn legacy_controls(&self) -> bool {
         false
+    }
+
+    /// A 52in1 round's standing (`session`): the cash it earned, the stats, a moment's outcome,
+    /// and the crook or car the other players see.
+    fn round(&self, sim: &Sim) -> Option<pav_core::games::RoundView> {
+        self.session.as_ref().map(|s| s.view(self, sim))
     }
 
     fn vehicles(&mut self, _sim: &mut Sim, _dt: f32) -> BTreeMap<EntityId, pav_core::vehicle::VehicleInput> {
@@ -1658,20 +1730,19 @@ impl Game for Freeway {
             let help = if let Some(car) = self.drive.vehicle() {
                 // What this vehicle's controls are, for its first seconds (a helicopter's are its
                 // own; a police car adds the siren).
-                let c = drive::Car::read(sim, car);
-                let text = if c.as_ref().is_some_and(|c| c.heli) {
-                    "~btn:r2~ climbs and ~btn:l2~ descends, ~btn:left_stick~ flies, ~btn:right_stick~ turns. Land, then ~btn:north~ gets out."
-                } else if c.as_ref().is_some_and(|c| c.siren) {
-                    "~btn:r2~ accelerates, ~btn:l2~ brakes and reverses, ~btn:r1~ is the handbrake. Tap ~btn:l3~ for the siren, ~btn:north~ gets out."
-                } else {
-                    "~btn:r2~ accelerates, ~btn:l2~ brakes and reverses, ~btn:r1~ is the handbrake. ~btn:left~ ~btn:right~ change the station, ~btn:north~ gets out."
-                };
-                (self.drive.card < 8.0).then_some((text, self.drive.card))
+                (self.drive.card < 8.0).then(|| {
+                    let c = drive::Car::read(sim, car);
+                    let text = if c.as_ref().is_some_and(|c| c.heli) {
+                        tr!("hud.help.helicopter")
+                    } else if c.as_ref().is_some_and(|c| c.siren) {
+                        tr!("hud.help.police_car")
+                    } else {
+                        tr!("hud.help.car")
+                    };
+                    (text, self.drive.card)
+                })
             } else {
-                (self.roam_age < 12.0).then_some((
-                    "Move with ~btn:left_stick~ and look with ~btn:right_stick~. ~btn:west~ jumps, ~btn:north~ enters vehicles, ~btn:start~ pauses.",
-                    self.roam_age,
-                ))
+                (self.roam_age < 12.0).then(|| (tr!("hud.help.foot"), self.roam_age))
             };
             let help = self.tips.help().or(help);
             let ability = (
@@ -1704,6 +1775,15 @@ impl Game for Freeway {
                     .and_then(|w| self.combat.crosshair(&w, self.combat.aiming, false)),
             });
             let mut hud = hud;
+            // A 52in1 round: its goal on foot (the car's and the law's objectives follow).
+            if self
+                .session
+                .as_ref()
+                .and_then(|s| s.scene())
+                .is_some_and(|r| matches!(r, pav_core::games::RoundScene::Round { .. }))
+            {
+                hud.objective = Some(self.roam_objective(true));
+            }
             let mut prompts = prompts;
             let mut markers = Vec::new();
             // The law on the HUD: stars (flashing while searching), police blips, and the search
@@ -1718,7 +1798,7 @@ impl Game for Freeway {
                         pos: f + Vec3::Y * 2.2,
                         icon: BlipIcon::Police,
                         color: pav_core::Color::hex("#ffb020"),
-                        label: Some("Calling the police".into()),
+                        label: Some(tr!("hud.marker.calling_police")),
                         distance: false,
                     });
                 }
@@ -1761,7 +1841,7 @@ impl Game for Freeway {
                     }
                     hud.weapon = None;
                     hud.crosshair = None;
-                    hud.objective = Some("Explore Paloma Bay.".into());
+                    hud.objective = Some(self.roam_objective(false));
                     let def = rdef.as_ref();
                     let card = def.and_then(|d| self.radio.card(d, self.radio.clock));
                     // The car's card on getting in and tuning (4 s), again as a song begins; the
@@ -1771,10 +1851,10 @@ impl Game for Freeway {
                         .and_then(|(st, _, off)| (st.genre != "talk" && off < radio::NEW_SONG_CARD).then_some(off));
                     let dj = def.and_then(|d| self.radio.on_air(d, self.radio.clock)).filter(|a| a.dj);
                     if self.drive.card < 4.0 || fresh.is_some() {
-                        let name = vehicles::get(&c.key).map(|a| a.name).unwrap_or_else(|_| c.key.clone());
+                        let name = vehicles::get(&c.key).map(|a| a.shown_name()).unwrap_or_else(|_| c.key.clone());
                         hud.vehicle = Some(VehicleHud {
                             name,
-                            station: card.as_ref().map(|c| c.0.clone()).or_else(|| c.radio.then(|| "RADIO OFF".to_string())),
+                            station: card.as_ref().map(|c| c.0.clone()).or_else(|| c.radio.then(|| tr!("hud.vehicle.radio_off"))),
                             song: card.map(|c| c.1),
                             age: if self.drive.card < 4.0 { self.drive.card } else { fresh.unwrap_or(0.0) },
                         });
@@ -1788,19 +1868,19 @@ impl Game for Freeway {
                     }
                 }
                 None if self.cover.at.is_some() => {
-                    prompts.push(Prompt { button: PadButton::L2, label: "Peek".into(), hold: None });
-                    prompts.push(Prompt { button: PadButton::R1, label: "Leave cover".into(), hold: None });
+                    prompts.push(Prompt { button: PadButton::L2, label: tr!("hud.prompt.peek"), hold: None });
+                    prompts.push(Prompt { button: PadButton::R1, label: tr!("hud.prompt.leave_cover"), hold: None });
                 }
                 None if !self.drive.busy() => {
                     if drive::Drive::nearest(sim, feet).is_some() {
-                        prompts.push(Prompt { button: PadButton::North, label: "Enter vehicle".into(), hold: None });
+                        prompts.push(Prompt { button: PadButton::North, label: tr!("hud.prompt.enter_vehicle"), hold: None });
                     }
                 }
                 None => {}
             }
             // Free roam with the police after the player: what to do now.
             if self.heat.stars > 0 && self.missions.run.is_none() && !self.street_busy() {
-                hud.objective = Some("Lose the ~b~cops~s~.".into());
+                hud.objective = Some(tr!("hud.objective.lose_cops"));
             }
             ui.hud = Some(hud);
             ui.help = help;
@@ -1832,7 +1912,7 @@ impl Game for Freeway {
                 ui.overlay.vignette = ui.overlay.vignette.max(0.6);
             }
             if let Some((text, age)) = &self.crew.card {
-                ui.help = Some(Help { text: text.clone(), age: *age });
+                ui.help = Some(Help { text: text.show(), age: *age });
             }
             ui.phone = self.phone_ui(sim);
             if self.phone.camera() {
@@ -1842,8 +1922,8 @@ impl Game for Freeway {
                 }
                 ui.help = None;
                 ui.prompts = vec![
-                    Prompt { button: PadButton::South, label: "Take photo".into(), hold: None },
-                    Prompt { button: PadButton::East, label: "Back".into(), hold: None },
+                    Prompt { button: PadButton::South, label: tr!("hud.prompt.take_photo"), hold: None },
+                    Prompt { button: PadButton::East, label: tr!("hud.prompt.back"), hold: None },
                 ];
             }
             if self.radio_wheel_open() {
@@ -1859,14 +1939,20 @@ impl Game for Freeway {
         if page.plays() {
             let t = self.fate.since();
             let banner = match self.fate {
-                fate::Fate::Wasted { .. } => Some((BannerKind::Wasted, "WASTED", format!("Hospital bill ${}", fate::WASTED_FEE))),
-                fate::Fate::Busted { .. } => {
-                    Some((BannerKind::Busted, "BUSTED", format!("Fine ${} · weapons seized", fate::busted_fee(self.money))))
-                }
+                fate::Fate::Wasted { .. } => Some((
+                    BannerKind::Wasted,
+                    tr!("hud.wasted.title"),
+                    tr!("hud.wasted.bill", amount = fate::hospital_bill(self.money)),
+                )),
+                fate::Fate::Busted { .. } => Some((
+                    BannerKind::Busted,
+                    tr!("hud.busted.title"),
+                    tr!("hud.busted.fine", amount = fate::busted_fee(self.money)),
+                )),
                 fate::Fate::Alive => None,
             };
             if let Some((kind, title, sub)) = banner {
-                ui.banners.push(Banner { kind, title: title.into(), subtitle: Some(sub), age: t, duration: fate::LENGTH });
+                ui.banners.push(Banner { kind, title, subtitle: Some(sub), age: t, duration: fate::LENGTH });
                 ui.overlay.desaturate = (t / 1.2).clamp(0.0, 1.0) * if kind == BannerKind::Wasted { 1.0 } else { 0.6 };
                 ui.overlay.vignette = 0.5;
             }
@@ -2015,6 +2101,7 @@ impl Game for Freeway {
                 mouse_look: !menu && !self.wheel_open() && !self.radio_wheel_open(),
                 // (Until the player changes a setting the host keeps its own: phones and tablets
                 // start at Medium with dynamic resolution.)
+                pad: self.pad_extras(page),
                 display: (self.settings_serial > 0).then_some(pav_core::present::DisplayRequest {
                     serial: self.settings_serial,
                     fullscreen: self.settings.fullscreen,
@@ -2081,14 +2168,14 @@ impl Freeway {
         self.put_player(sim, world::SPAWN, std::f32::consts::FRAC_PI_2);
     }
 
-    /// Why the pause menu cannot save here (None: it can — the protagonist is at their own
-    /// safehouse, on no mission and not wanted).
-    fn save_here(&self, sim: &Sim) -> Option<&'static str> {
+    /// Why the pause menu cannot save here, in the player's language (None: it can — the
+    /// protagonist is at their own safehouse, on no mission and not wanted).
+    fn save_here(&self, sim: &Sim) -> Option<String> {
         if self.missions.run.is_some() {
-            return Some("Not during a mission");
+            return Some(tr!("pause.save.on_mission"));
         }
         if self.heat.stars > 0 {
-            return Some("Not while the police are after you");
+            return Some(tr!("pause.save.wanted"));
         }
         let home = self.city.as_ref().zip(protagonists::def().ok()).and_then(|(c, d)| {
             let p = d.protagonist.get(self.crew.current)?;
@@ -2096,7 +2183,7 @@ impl Freeway {
         });
         match home {
             Some(h) if h.distance(Self::feet(sim)) < SAFEHOUSE_REACH => None,
-            _ => Some("Only at your safehouse"),
+            _ => Some(tr!("pause.save.safehouse")),
         }
     }
 
@@ -2119,17 +2206,20 @@ impl Freeway {
                 format!("{}…", t.chars().take(n - 1).collect::<String>().trim_end())
             }
         };
+        // A mission's words from its file, by the ids `missions::add_lines` gives them.
+        let words = |d: &missions::MissionDef, what: &str, en: &str| lines::data(&format!("{}.{what}", d.line_id()), en);
         let run = self.missions.run.as_ref().and_then(|r| Some((r, missions::get(&r.key).ok()?)));
         let heading = match run {
             Some((r, d)) => {
-                lines.push(d.text.clone());
+                lines.push(words(&d, "text", &d.text));
                 if let Some(o) = d.step.get(r.step).and_then(|s| s.objective.as_deref()) {
-                    lines.push(format!("~y~Now:~s~ {o}"));
+                    let objective = words(&d, &format!("step.{}.objective", r.step), o);
+                    lines.push(tr!("pause.brief.now", objective = objective));
                 }
-                d.title.to_uppercase()
+                d.title_text().to_uppercase()
             }
             None => {
-                lines.push("Paloma Bay is yours to explore: downtown, the docks, the hills.".into());
+                lines.push(tr!("pause.brief.explore"));
                 // (The story's next, not the Proving Grounds' test missions.)
                 let next = missions::all()
                     .into_iter()
@@ -2140,20 +2230,18 @@ impl Freeway {
                             .ok()
                             .and_then(|c| c.protagonist.iter().find(|p| p.key == d.protagonist).map(|p| p.short.clone()))
                             .unwrap_or_default();
-                        lines.push(format!("~y~Next:~s~ {} — {who}'s letter on the map.", d.title));
+                        lines.push(tr!("pause.brief.next", mission = d.title_text(), who = who));
                     }
-                    None => {
-                        lines.push("Hold ~btn:l1~ for the weapon wheel, ~btn:down~ to switch, ~btn:up~ for the phone.".into())
-                    }
+                    None => lines.push(tr!("pause.brief.controls")),
                 }
-                "FREE ROAM".into()
+                tr!("pause.brief.free_roam")
             }
         };
         for l in self.missions.log.iter().rev().take(2) {
-            lines.push(l.clone());
+            lines.push(l.show());
         }
         for m in self.phone.messages.iter().take(2) {
-            lines.push(format!("~b~{}:~s~ {}", m.from, short(&m.body, 64)));
+            lines.push(tr!("pause.brief.text", from = m.from.as_str(), text = short(&m.body.show(), 64)));
         }
         lines.truncate(6);
         TextCard { heading, lines }

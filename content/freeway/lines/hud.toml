@@ -1,0 +1,146 @@
+# The HUD: radar and map labels, cash, wanted stars, the weapon and character wheels, prompts, help, notifications and the phone.
+# Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+
+[lines]
+# Objectives (bottom centre) in free roam.
+"hud.objective.explore" = "Explore Paloma Bay."
+"hud.objective.explore_wheel" = "Explore Paloma Bay. Hold ~btn:l1~ for the weapon wheel."
+"hud.objective.lose_cops" = "Lose the ~b~cops~s~."
+
+# Help boxes (top left): on foot as free roam begins, a vehicle's controls on getting in.
+"hud.help.foot" = "Move with ~btn:left_stick~ and look with ~btn:right_stick~. ~btn:west~ jumps, ~btn:north~ enters vehicles, ~btn:start~ pauses."
+"hud.help.car" = "~btn:r2~ accelerates, ~btn:l2~ brakes and reverses, ~btn:r1~ is the handbrake. ~btn:left~ ~btn:right~ change the station, ~btn:north~ gets out."
+"hud.help.police_car" = "~btn:r2~ accelerates, ~btn:l2~ brakes and reverses, ~btn:r1~ is the handbrake. Tap ~btn:l3~ for the siren, ~btn:north~ gets out."
+"hud.help.helicopter" = "~btn:r2~ climbs and ~btn:l2~ descends, ~btn:left_stick~ flies, ~btn:right_stick~ turns. Land, then ~btn:north~ gets out."
+
+# Button prompts (bottom right).
+"hud.prompt.enter_vehicle" = "Enter vehicle"
+"hud.prompt.peek" = "Peek"
+"hud.prompt.leave_cover" = "Leave cover"
+"hud.prompt.take_photo" = "Take photo"
+"hud.prompt.back" = "Back"
+
+# Over a witness's head; the vehicle's card (top right, on getting in).
+"hud.marker.calling_police" = "Calling the police"
+"hud.vehicle.radio_off" = "RADIO OFF"
+
+# Wasted and Busted: the big banner and the line under it.
+"hud.wasted.title" = "WASTED"
+"hud.wasted.bill" = "Hospital bill ${amount}"
+"hud.busted.title" = "BUSTED"
+"hud.busted.fine" = "Fine ${amount} · weapons seized"
+
+# The weapon wheel (hold ~btn:l1~): each slot's name (also on the HUD), and the line under it.
+"hud.weapon.fists" = "Fists"
+"hud.weapon.fists.detail" = "Unarmed"
+"hud.weapon.bat" = "Bat"
+"hud.weapon.bat.detail" = "Melee · knocks people down"
+"hud.weapon.pistol" = "Pistol"
+"hud.weapon.pistol.detail" = "Semi-automatic · 12 rounds"
+"hud.weapon.smg" = "SMG"
+"hud.weapon.smg.detail" = "Compact · fast fire"
+"hud.weapon.shotgun" = "Shotgun"
+"hud.weapon.shotgun.detail" = "Pump action · close range"
+"hud.weapon.carbine" = "Carbine"
+"hud.weapon.carbine.detail" = "Assault rifle · 30 rounds"
+"hud.weapon.marksman" = "Marksman"
+"hud.weapon.marksman.detail" = "Scoped rifle · long range"
+"hud.weapon.grenades" = "Grenades"
+"hud.weapon.grenades.detail" = "Thrown · 4 carried"
+"hud.weapon.phone" = "Phone"
+"hud.weapon.phone.detail" = "Put the weapon away"
+
+# The radio: off (the radio wheel's last slot, the phone's Radio app), the police scanner's speaker.
+"hud.radio.off" = "Off"
+"hud.radio.scanner" = "SCANNER"
+
+# The pause menu: the BRIEF tab (what to do now, the latest results and texts), why Save Game is off.
+"pause.brief.free_roam" = "FREE ROAM"
+"pause.brief.explore" = "Paloma Bay is yours to explore: downtown, the docks, the hills."
+"pause.brief.next" = "~y~Next:~s~ {mission} — {who}'s letter on the map."
+"pause.brief.controls" = "Hold ~btn:l1~ for the weapon wheel, ~btn:down~ to switch, ~btn:up~ for the phone."
+"pause.brief.now" = "~y~Now:~s~ {objective}"
+"pause.brief.text" = "~b~{from}:~s~ {text}"
+"pause.save.on_mission" = "Not during a mission"
+"pause.save.wanted" = "Not while the police are after you"
+"pause.save.safehouse" = "Only at your safehouse"
+
+# The phone (D-pad up): the home screen's apps.
+"phone.title" = "Phone"
+"phone.app.contacts" = "Contacts"
+"phone.app.messages" = "Messages"
+"phone.app.camera" = "Camera"
+"phone.app.map" = "Map"
+"phone.app.jobs" = "Jobs"
+"phone.app.radio" = "Radio"
+"phone.app.settings" = "Settings"
+"phone.app.gallery" = "Gallery"
+
+# The apps' screens and what they do.
+"phone.contacts.call" = "Call"
+"phone.contact.busy" = "Not now. I'll call you."
+"phone.messages.none" = "No messages"
+"phone.camera.take" = "Take a photo"
+"phone.camera.taken" = { one = "{count} taken", other = "{count} taken" }
+"phone.jobs.none" = "Nothing on right now"
+"phone.waypoint" = "Waypoint"
+"phone.distance.m" = "{m} m"
+"phone.distance.km" = "{km} km"
+"phone.gallery.none" = "No photos yet"
+"phone.gallery.in_frame" = { one = "{count} in frame", other = "{count} in frame" }
+
+# LifeHakr, a parody self-help app: its tips.
+"phone.lifehakr.gas" = "Save on gas: drive downhill everywhere."
+"phone.lifehakr.commute" = "Productivity hack: a two-hour commute is two hours of podcasts."
+"phone.lifehakr.habits" = "Ten habits of people who own a freeway. Number four: tolls."
+"phone.lifehakr.showers" = "Cold showers build character. So does a cold apartment."
+"phone.lifehakr.rent" = "Why rent when you can sleep in your car? Equity!"
+"phone.lifehakr.manifest" = "Manifest your dream car. Then repossess it."
+"phone.lifehakr.networking" = "Networking tip: everyone at the diner is a contact."
+"phone.lifehakr.mindfulness" = "Mindfulness: be present. Especially when the police arrive."
+
+[notes]
+"hud.objective.lose_cops" = "Get away from the police."
+"hud.prompt.peek" = "In cover: lean out to look and aim."
+"hud.prompt.back" = "Leaves the phone's camera."
+"hud.marker.calling_police" = "Over a witness phoning the police."
+"hud.vehicle.radio_off" = "On the vehicle's card: its radio is off."
+"hud.wasted.title" = "The player died."
+"hud.wasted.bill" = "Under WASTED: what the hospital charged."
+"hud.busted.title" = "The police arrested the player."
+"hud.busted.fine" = "Under BUSTED: the fine paid; the guns are taken."
+"hud.weapon.marksman" = "A scoped rifle, not a person."
+"hud.weapon.phone" = "The slot that puts the weapon away."
+"hud.radio.scanner" = "Speaker of the police radio's lines (subtitles)."
+"pause.brief.next" = "{mission}: a mission's title; {who}: who gives it (their letter on the map)."
+"pause.brief.now" = "{objective}: the mission's objective now."
+"pause.brief.text" = "A text message: {from} sent it."
+"pause.save.on_mission" = "Why Save Game is off (pause menu)."
+"pause.save.wanted" = "Why Save Game is off (pause menu)."
+"pause.save.safehouse" = "Why Save Game is off (pause menu)."
+"phone.app.jobs" = "Missions to pick up."
+"phone.app.gallery" = "The photos taken with the phone."
+"phone.contact.busy" = "A contact answering the phone."
+"phone.camera.taken" = "{count}: photos taken."
+"phone.waypoint" = "A notification's title: a place marked on the map."
+"phone.gallery.in_frame" = "{count}: people and vehicles in a photo."
+
+[max]
+"hud.weapon.fists" = 9
+"hud.weapon.bat" = 9
+"hud.weapon.pistol" = 9
+"hud.weapon.smg" = 9
+"hud.weapon.shotgun" = 9
+"hud.weapon.carbine" = 9
+"hud.weapon.marksman" = 9
+"hud.weapon.grenades" = 9
+"hud.weapon.phone" = 9
+"hud.radio.off" = 9
+"phone.app.contacts" = 9
+"phone.app.messages" = 9
+"phone.app.camera" = 9
+"phone.app.map" = 9
+"phone.app.jobs" = 9
+"phone.app.radio" = 9
+"phone.app.settings" = 9
+"phone.app.gallery" = 9

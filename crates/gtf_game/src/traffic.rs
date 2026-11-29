@@ -1096,6 +1096,26 @@ impl Traffic {
         self.drive(sim, m, &d, out);
     }
 
+    /// Takes away the moving traffic (not the player's car, a mission's, or parked ones) within
+    /// `radius` of `at`, drivers and all.
+    pub fn clear_near(&mut self, sim: &mut Sim, at: Vec3, radius: f32) {
+        let near: Vec<(EntityId, Option<EntityId>)> = self
+            .cars
+            .iter()
+            .filter(|a| !a.pilot && !a.mission)
+            .filter(|a| sim.state.entities.get(a.car).is_some_and(|e| e.pos.distance(at) < radius))
+            .map(|a| (a.car, a.driver))
+            .collect();
+        for (car, driver) in near {
+            self.cars.retain(|a| a.car != car);
+            if let Some(dr) = driver {
+                sim.despawn(dr);
+            }
+            sim.despawn(car);
+            self.despawned += 1;
+        }
+    }
+
     /// Spawns and removes cars: moving traffic to the hour's count, parked cars near the player,
     /// the buses; anything far and out of view goes.
     fn populate(&mut self, sim: &mut Sim, m: &Moment, d: &TrafficDef, locked: &mut BTreeSet<EntityId>) {
@@ -1312,7 +1332,9 @@ impl Traffic {
         .round() as usize;
         let buses = self.cars.iter().filter(|a| a.bus.is_some()).count();
         let loop_ok = self.bus_loop.as_ref().is_some_and(|b| !b.lanes.is_empty());
-        if loop_ok && buses < d.bus.count {
+        // (A mission thinning the traffic to a trickle, a race, stands the buses down too.)
+        let bus_count = if self.thin.is_some_and(|t| t < 0.25) { 0 } else { d.bus.count };
+        if loop_ok && buses < bus_count {
             self.spawn_bus(sim, m, d, first);
         }
         let tries = if first { 120 } else { 6 };

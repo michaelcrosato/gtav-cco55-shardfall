@@ -13,6 +13,7 @@ use pav_core::present::{BlipIcon, Medal};
 use serde::{Deserialize, Serialize};
 
 use crate::anchor::Anchor;
+use crate::lines::{Text, key_id};
 
 pub mod bot;
 mod run;
@@ -38,6 +39,13 @@ pub const FILES: &[(&str, &str)] = &[
     ("act_pretzel_run", include_str!("../../../../content/freeway/missions/act_pretzel_run.toml")),
     ("act_holdup_gas", include_str!("../../../../content/freeway/missions/act_holdup_gas.toml")),
     ("act_holdup_grind", include_str!("../../../../content/freeway/missions/act_holdup_grind.toml")),
+    // 52in1's moments (crate::session::MOMENTS): short missions opened straight into.
+    ("mo_pier_ramp", include_str!("../../../../content/freeway/missions/mo_pier_ramp.toml")),
+    ("mo_freeway_gap", include_str!("../../../../content/freeway/missions/mo_freeway_gap.toml")),
+    ("mo_lose_the_cops", include_str!("../../../../content/freeway/missions/mo_lose_the_cops.toml")),
+    ("mo_repo_run", include_str!("../../../../content/freeway/missions/mo_repo_run.toml")),
+    ("mo_dock_shootout", include_str!("../../../../content/freeway/missions/mo_dock_shootout.toml")),
+    ("mo_pretzel_sprint", include_str!("../../../../content/freeway/missions/mo_pretzel_sprint.toml")),
 ];
 
 fn yes() -> bool {
@@ -92,6 +100,23 @@ pub struct MissionDef {
     pub step: Vec<StepDef>,
     #[serde(default)]
     pub fail: Vec<FailDef>,
+}
+
+impl MissionDef {
+    /// The id its lines are filed under (`mission.<key>`, see [`add_lines`]).
+    pub fn line_id(&self) -> String {
+        format!("mission.{}", key_id(&self.key))
+    }
+
+    /// Its title in the player's language (the map, its cards).
+    pub fn title_text(&self) -> String {
+        crate::lines::data(&format!("{}.title", self.line_id()), &self.title)
+    }
+
+    /// Its title as a line, kept until shown (the log).
+    pub fn title_line(&self) -> Text {
+        Text::data(format!("{}.title", self.line_id()), self.title.clone())
+    }
 }
 
 /// Where a mission is picked up and how the map marks it: a contact's letter, or an activity's
@@ -200,7 +225,8 @@ pub struct SpawnDef {
     /// What it does (see [`Act`]).
     #[serde(default)]
     pub behaviour: Option<String>,
-    /// For a vehicle: the actor (a person spawned with it) at the wheel.
+    /// For a vehicle: the actor (a person spawned with it) at the wheel, or `player` (the
+    /// player starts at its wheel: a 52in1 moment opened straight into a drive).
     #[serde(default)]
     pub driver: Option<String>,
     /// Made by a `spawn` action later, not at the start.
@@ -403,6 +429,9 @@ pub enum Action {
     Search(bool),
     /// The share of the usual moving traffic (1: all of it) until the mission ends.
     Traffic(f32),
+    /// Moving traffic within this many metres of the player taken away at once (a race's
+    /// street at its start: cars already there would otherwise stay until out of sight).
+    ClearTraffic(f32),
     Flag(String),
     Unflag(String),
     /// Kept after the mission (the heist approach).
@@ -618,6 +647,101 @@ impl Act {
 /// Mission files parsed so far, by key and text (re-read when a file changes on disk).
 static CACHE: Mutex<Vec<(String, String, Arc<MissionDef>)>> = Mutex::new(Vec::new());
 
+/// The missions' lines for the book (`crate::lines`), under `mission.<key>.`: `title`, `text`,
+/// `reward`, `medal.<id>`, `name.<actor>`, `spawn.<id>`, `fail.<i>`, and per step
+/// `step.<i>.` (`objective`, `help`, `prompt`, `line.<j>`, `choice.<id>.title|line.<j>`,
+/// `start.<a>|done.<a>` for an action's words, `fail.<i>`, `sub.<k>.` for a parallel step's
+/// parts). The developer's test missions are left out.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    for (key, _) in FILES {
+        if key.starts_with("dev_") {
+            continue;
+        }
+        let Ok(d) = get(key) else { continue };
+        let m = format!("mission.{}", key_id(key));
+        b.add(format!("{m}.title"), &d.title, Some("A mission's title (map, card, pause menu)."));
+        b.add(format!("{m}.text"), &d.text, Some("A mission's pitch, on its card."));
+        if let Some((from, body)) = &d.reward.text {
+            b.add(format!("{m}.reward"), body, Some(&format!("A text from {from} after the mission.")));
+        }
+        for md in &d.medals {
+            b.add(format!("{m}.medal.{}", key_id(&md.id)), &md.text, Some("A medal's goal (result card)."));
+        }
+        for (actor, name) in &d.names {
+            b.add(format!("{m}.name.{}", key_id(actor)), name, Some("A speaker's name over subtitles."));
+        }
+        for sp in &d.spawn {
+            if let Some(n) = &sp.name {
+                b.add(format!("{m}.spawn.{}", key_id(&sp.id)), n, Some("A target's name (map, HUD)."));
+            }
+        }
+        for (i, f) in d.fail.iter().enumerate() {
+            b.add(format!("{m}.fail.{i}"), &f.reason, Some("Why the mission failed (its card)."));
+        }
+        for (i, st) in d.step.iter().enumerate() {
+            step_lines(b, &format!("{m}.step.{i}"), st);
+        }
+    }
+}
+
+fn step_lines(b: &mut pav_core::lines::Book, id: &str, st: &StepDef) {
+    if let Some(o) = &st.objective {
+        b.add(format!("{id}.objective"), o, Some("Objective: a short command on the HUD."));
+    }
+    if let Some(h) = &st.help {
+        b.add(format!("{id}.help"), h, Some("Help box: a control or a rule."));
+    }
+    if let Some(p) = &st.prompt {
+        b.add(format!("{id}.prompt"), p, Some("A button prompt."));
+    }
+    for (j, l) in st.lines.iter().enumerate() {
+        b.add(format!("{id}.line.{j}"), &l.text, Some(&format!("{} says it.", speaker_note(&l.who))));
+    }
+    for c in &st.options {
+        let cid = format!("{id}.choice.{}", key_id(&c.id));
+        b.add(format!("{cid}.title"), &c.title, Some("A choice card's title."));
+        for (j, l) in c.lines.iter().enumerate() {
+            b.add(format!("{cid}.line.{j}"), l, Some("A line on a choice card."));
+        }
+    }
+    for (when, actions) in [("start", &st.on_start), ("done", &st.on_done)] {
+        for (a, act) in actions.iter().enumerate() {
+            action_lines(b, &format!("{id}.{when}.{a}"), act);
+        }
+    }
+    for (i, f) in st.fail.iter().enumerate() {
+        b.add(format!("{id}.fail.{i}"), &f.reason, Some("Why the mission failed (its card)."));
+    }
+    for (k, sub) in st.steps.iter().enumerate() {
+        step_lines(b, &format!("{id}.sub.{k}"), sub);
+    }
+}
+
+/// An action's words: a text message, a note's title and body, a help line.
+pub(crate) fn action_lines(b: &mut pav_core::lines::Book, id: &str, act: &Action) {
+    match act {
+        Action::Text { from, body } => {
+            b.add(id.to_string(), body, Some(&format!("A text from {}.", speaker_note(from))));
+        }
+        Action::Note { title, body } => {
+            b.add(format!("{id}.title"), title, Some("A notification's title."));
+            b.add(format!("{id}.body"), body, Some("A notification's text."));
+        }
+        Action::Help(h) => b.add(id.to_string(), h, Some("Help box: a control or a rule.")),
+        _ => {}
+    }
+}
+
+/// Who a speaker key is, for a translator's note.
+fn speaker_note(who: &str) -> String {
+    match who {
+        "dez" => "Dez (cocky young repo man)".into(),
+        "mack" => "Mack (old getaway driver, dry)".into(),
+        "roxy" => "Roxy (blunt stunt driver, a woman)".into(),
+        other => other.replace('_', " "),
+    }
+}
+
 /// The mission `key`.
 pub fn get(key: &str) -> Result<Arc<MissionDef>> {
     let (_, built_in) = FILES
@@ -690,7 +814,9 @@ pub fn validate(d: &MissionDef, text: &str, city: &pav_world::City) -> Vec<Strin
             errs.push(format!("{file}:{at}: no actor '{id}'"));
         }
     };
-    if !(d.activity && d.protagonist.is_empty()) && !protagonist(&d.protagonist) {
+    // An activity, or a 52in1 moment (`mo_*`: whoever the seat plays), may name no one.
+    let anyone = d.activity || d.key.starts_with("mo_");
+    if !(anyone && d.protagonist.is_empty()) && !protagonist(&d.protagonist) {
         errs.push(format!("{file}:1: no protagonist '{}'", d.protagonist));
     }
     if d.step.is_empty() {
@@ -765,7 +891,10 @@ pub fn validate(d: &MissionDef, text: &str, city: &pav_world::City) -> Vec<Strin
             anchor(&a, &mut errs, at);
         }
         if let Some(dr) = &s.driver {
-            actor(dr, &mut errs, at);
+            // (`player`: the player starts at the wheel.)
+            if dr != "player" {
+                actor(dr, &mut errs, at);
+            }
             if s.vehicle.is_none() {
                 errs.push(format!("{file}:{at}: only a vehicle has a driver"));
             }
@@ -995,8 +1124,9 @@ pub struct Record {
 #[serde(default)]
 pub struct Missions {
     pub run: Option<Run>,
-    /// What became of the missions lately (the pause menu's BRIEF shows the newest).
-    pub log: Vec<String>,
+    /// What became of the missions lately (the pause menu's BRIEF shows the newest):
+    /// "~g~Passed~s~ Repo Man (gold)", "~r~Failed~s~ Repo Man: You died."
+    pub log: Vec<Text>,
     pub records: BTreeMap<String, Record>,
     /// Choices kept after the mission that made them (the heist approach).
     pub story: BTreeSet<String>,
@@ -1161,9 +1291,9 @@ pub struct Run {
     pub prog: Progress,
     pub subs: Vec<Sub>,
     pub checkpoint: Option<Checkpoint>,
-    /// Fails at the current checkpoint (three offer Skip).
+    /// Fails at the current checkpoint (three offer Skip), and why the last one failed.
     pub fails: u32,
-    pub reason: String,
+    pub reason: Text,
     /// The fail card's focus.
     pub menu: usize,
     pub stats: RunStats,
@@ -1176,7 +1306,7 @@ pub struct Run {
     /// The combat counters when the mission began (the stats count from them).
     pub base: (u32, u32, u32, u32),
     /// A tutorial tip and seconds since it appeared.
-    pub help: Option<(String, f32)>,
+    pub help: Option<(Text, f32)>,
     /// The clock's speed before the mission held it.
     pub clock: Option<f32>,
     /// The phone's photo count when the step began (photographs count from it).

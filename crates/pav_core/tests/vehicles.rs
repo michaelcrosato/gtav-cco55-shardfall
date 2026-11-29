@@ -119,3 +119,122 @@ fn rewind_with_vehicles_is_repeatable() {
     assert!(sim.rewind_to(t2));
     assert_eq!(sim.state_hash(), h2, "re-simulation with a car matches");
 }
+
+/// A straight 218 m strip, the car at its south end facing north: room to reach top speed.
+fn strip() -> Sim {
+    let (w, len) = (12, 220);
+    let mut map = format!("{}\n", "#".repeat(w));
+    for _ in 0..len - 2 {
+        map += &format!("#{}#\n", ".".repeat(w - 2));
+    }
+    map += &format!("{0}..{0}\n", "#".repeat(w / 2 - 1));
+    let src = format!(
+        r##"name = "Strip"
+entrance = {{ at = [{door}, {last}], facing = "south" }}
+[layout]
+origin = [-6.0, 0.0, -110.0]
+[[layout.layer]]
+map = '''
+{map}'''
+[layout.legend.'.']
+blocks = [{{ y0 = -0.5, y1 = 0, color = "#8d939c" }}]
+[layout.legend.'#']
+blocks = [{{ y0 = -0.5, y1 = 0, color = "#8d939c" }}, {{ y0 = 0, y1 = 2, color = "#b9c3cf" }}]
+
+[[object]]
+name = "car"
+pos = [6.0, 0.0, 200.0]
+yaw = 180
+vehicle = {{ kind = "car" }}
+"##,
+        door = w / 2 - 1,
+        last = len - 1
+    );
+    let def = RoomDef::parse(&src).expect("room parses");
+    let mut sim = Sim::empty(1);
+    pav_core::scenes::build_standalone_room(&mut sim, "strip", def);
+    sim.state.scene = "strip".into();
+    sim.run(30, &InputFrame::default());
+    get_in(&mut sim, "car");
+    sim
+}
+
+fn gear(sim: &Sim) -> i8 {
+    sim.state.entities.find("car").unwrap().vehicle.as_ref().unwrap().state.gear
+}
+
+/// Runs `ticks` of `input`, returning each gear the box went into (in order) and the speed then.
+fn shifts(sim: &mut Sim, ticks: u32, input: &InputFrame) -> Vec<(i8, f32)> {
+    let mut out = Vec::new();
+    for _ in 0..ticks {
+        let before = gear(sim);
+        sim.run(1, input);
+        if gear(sim) != before {
+            out.push((gear(sim), speed(sim, "car")));
+        }
+    }
+    out
+}
+
+#[test]
+fn the_gears_climb_with_speed_and_come_back_down() {
+    // Vehicles v2: the gear follows the car's speed through the bands in `vehicle/car.rs`
+    // (upstream's torque gearbox, with its shift points and per-gear pull, is not used here).
+    let mut sim = strip();
+    let up = shifts(&mut sim, 240, &hold(Vec2::new(0.0, -1.0), 0));
+    let gears: Vec<i8> = up.iter().map(|s| s.0).filter(|g| *g > 0).collect();
+    assert!(gears.windows(2).all(|w| w[1] >= w[0]), "up in order: {up:?}");
+    assert!(gears.last().copied().unwrap_or(0) >= 4, "into the top gears: {up:?}");
+    // Braking brings it back down in order. The same pedal reverses once the car is (nearly)
+    // stopped, so the foot comes off just before; engine braking and the tyres stop it.
+    let mut down = Vec::new();
+    for _ in 0..300 {
+        if speed(&sim, "car") < 1.5 {
+            break;
+        }
+        down.extend(shifts(&mut sim, 1, &hold(Vec2::ZERO, buttons::CROUCH)));
+    }
+    down.extend(shifts(&mut sim, 240, &InputFrame::default()));
+    let gears: Vec<i8> = down.iter().map(|s| s.0).collect();
+    assert!(gears.windows(2).all(|w| w[1] <= w[0]), "down in order: {down:?}");
+    assert!(gears.len() >= 3, "through the gears: {down:?}");
+    assert!(speed(&sim, "car") < 0.5, "stopped at {}", speed(&sim, "car"));
+}
+
+#[test]
+fn backing_up_selects_reverse() {
+    let mut sim = strip();
+    // Pull back from rest (south, behind the car): reverse, and the car backs up (reverse has
+    // half the engine's push, `REVERSE` in `vehicle/car.rs`).
+    let z = sim.state.entities.find("car").unwrap().pos.z;
+    let back = shifts(&mut sim, 150, &hold(Vec2::new(0.0, 1.0), 0));
+    assert_eq!(back.first().map(|s| s.0), Some(-1), "into reverse: {back:?}");
+    assert_eq!(gear(&sim), -1);
+    let moved = sim.state.entities.find("car").unwrap().pos.z - z;
+    assert!(moved > 2.0, "backed up {moved} m");
+    // Push ahead again: first gear (the car brakes, stops and drives off forward).
+    let ahead = shifts(&mut sim, 150, &hold(Vec2::new(0.0, -1.0), 0));
+    let gears: Vec<i8> = ahead.iter().map(|s| s.0).filter(|g| *g != 0).collect();
+    assert_eq!(gears.first(), Some(&1), "out of reverse: {ahead:?}");
+    assert!(gear(&sim) >= 1, "driving forward: {ahead:?}");
+}
+
+#[test]
+fn the_same_drive_shifts_the_same_way_twice() {
+    let drive = |sim: &mut Sim| {
+        let mut log = Vec::new();
+        for (ticks, input) in [
+            (150, hold(Vec2::new(0.0, -1.0), 0)),
+            (40, hold(Vec2::new(0.4, -1.0), buttons::JUMP)),
+            (60, hold(Vec2::new(0.0, -1.0), 0)),
+            (50, hold(Vec2::ZERO, buttons::CROUCH)),
+            (60, hold(Vec2::new(0.0, 1.0), 0)),
+        ] {
+            log.extend(shifts(sim, ticks, &input).into_iter().map(|(g, s)| (g, s.to_bits())));
+        }
+        (log, sim.state_hash())
+    };
+    let (a, b) = (drive(&mut strip()), drive(&mut strip()));
+    assert!(a.0.len() >= 6, "the drive shifts: {:?}", a.0);
+    assert_eq!(a, b, "same inputs, same gears at the same speeds, same state");
+}

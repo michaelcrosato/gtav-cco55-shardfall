@@ -44,8 +44,7 @@ pub struct AssetWatcher {
 pub struct AssetWatcher;
 
 impl AssetWatcher {
-    // On the web the watcher is a unit struct that does nothing.
-    #[cfg_attr(target_arch = "wasm32", allow(clippy::default_constructed_unit_structs))]
+    #[allow(clippy::default_constructed_unit_structs)] // the browser's watcher is a unit struct
     pub fn new() -> Self {
         Self::default()
     }

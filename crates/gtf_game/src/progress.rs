@@ -66,7 +66,8 @@ pub fn summary(json: &str) -> Option<String> {
     let d: SaveData = serde_json::from_str(json).ok()?;
     let who =
         crate::protagonists::def().ok().and_then(|c| c.protagonist.get(d.current).map(|p| p.short.clone())).unwrap_or_default();
-    Some(format!("{who} · {} · {:.0}%", crate::daytime::format_time(d.hour), d.completion * 100.0))
+    let (time, percent) = (crate::daytime::format_time(d.hour), format!("{:.0}", d.completion * 100.0));
+    Some(crate::tr!("save.summary", who = who, time = time, percent = percent))
 }
 
 impl Freeway {
@@ -112,10 +113,10 @@ impl Freeway {
 
     /// The stats page's own cards after the protagonists': completion and the activities.
     pub(crate) fn progress_cards(&self) -> Vec<pav_core::present::Card> {
+        use crate::tr;
         use pav_core::Color;
         use pav_core::present::Card;
         let p = self.completion_parts();
-        let n = |(a, b): (usize, usize)| format!("{a}/{b}");
         let passed = |k: &str| self.missions.passed(k);
         let events = crate::activities::def().ok().map_or((0, 0), |d| {
             (d.event.iter().filter(|e| self.activities.done.contains(&format!("event:{}", e.id))).count(), d.event.len())
@@ -128,14 +129,17 @@ impl Freeway {
         vec![
             Card {
                 id: "completion".into(),
-                title: format!("{}%", (self.completion() * 100.0).floor() as i32),
-                subtitle: Some("Completion".into()),
-                lines: vec![format!("Story missions {}", n(p.story_count)), format!("Gold medals {}", n(p.gold_count))],
+                title: tr!("stats.completion.percent", percent = (self.completion() * 100.0).floor() as i32),
+                subtitle: Some(tr!("stats.completion")),
+                lines: vec![
+                    tr!("stats.completion.story", done = p.story_count.0, total = p.story_count.1),
+                    tr!("stats.completion.gold", done = p.gold_count.0, total = p.gold_count.1),
+                ],
                 bars: vec![
-                    ("Story".into(), p.story),
-                    ("Activities".into(), p.activities),
-                    ("Lost Shields".into(), p.shields),
-                    ("Gold medals".into(), p.gold),
+                    (tr!("stats.completion.bar.story"), p.story),
+                    (tr!("stats.activities"), p.activities),
+                    (tr!("stats.completion.bar.shields"), p.shields),
+                    (tr!("stats.completion.bar.gold"), p.gold),
                 ],
                 accent: Color::hex("#ffc145"),
                 icon: Some("trophy".into()),
@@ -149,12 +153,12 @@ impl Freeway {
                     p.shield_count.0 + p.jump_count.0 + jobs.0 + events.0,
                     p.shield_count.1 + p.jump_count.1 + jobs.1 + events.1
                 ),
-                subtitle: Some("Activities".into()),
+                subtitle: Some(tr!("stats.activities")),
                 lines: vec![
-                    format!("Lost Shields {}", n(p.shield_count)),
-                    format!("Stunt jumps {}", n(p.jump_count)),
-                    format!("Street jobs {}", n(jobs)),
-                    format!("Random events {}", n(events)),
+                    tr!("stats.activities.shields", done = p.shield_count.0, total = p.shield_count.1),
+                    tr!("stats.activities.jumps", done = p.jump_count.0, total = p.jump_count.1),
+                    tr!("stats.activities.street_jobs", done = jobs.0, total = jobs.1),
+                    tr!("stats.activities.events", done = events.0, total = events.1),
                 ],
                 bars: Vec::new(),
                 accent: Color::hex("#ff3e8a"),

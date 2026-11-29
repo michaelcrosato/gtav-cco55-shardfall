@@ -227,3 +227,24 @@ pub fn repaint(sim: &mut Sim, id: EntityId) {
     let now = a.colors.iter().position(|c| *c == v.def.color).unwrap_or(0);
     v.def.color = a.colors[(now + 1) % a.colors.len()].clone();
 }
+
+/// The book's id of archetype `key`'s name (`vehicle.<key>.name`).
+pub fn name_id(key: &str) -> String {
+    format!("vehicle.{}.name", crate::lines::key_id(key))
+}
+
+impl Archetype {
+    /// Its name as shown (the card on getting in), in the player's language.
+    pub fn shown_name(&self) -> String {
+        crate::lines::data(&name_id(&self.key), &self.name)
+    }
+}
+
+/// The book's lines made from `content/freeway/vehicles.toml`: each archetype's name
+/// (`vehicle.<key>.name`). See `crate::lines`.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(list) = all() else { return };
+    for a in list.iter() {
+        b.add(name_id(&a.key), &a.name, Some("A vehicle's name: keep make and model, translate plain words (Truck, Van)."));
+    }
+}

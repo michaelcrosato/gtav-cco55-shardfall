@@ -1,0 +1,66 @@
+# The 52in1 moment dock-shootout (defeat, 40 s; crates/gtf_game/src/session.rs): opened straight
+# into on the harbor quay with a pistol and some armour, five of the Ditch Kings spread along the
+# water's edge. Won when all five are down.
+
+key = "mo_dock_shootout"
+title = "Dock Shootout"
+protagonist = ""
+text = "Take down the dock gang."
+start = "at:50,352"
+time = { at = "17:30", lock = true }
+weather = "clear"
+
+[[spawn]]
+id = "g1"
+enemy = "gang"
+at = "at:38,376"
+yaw = 180.0
+weapon = "p9"
+behaviour = "guard"
+health = 40.0
+
+[[spawn]]
+id = "g2"
+enemy = "gang"
+at = "at:52,380"
+yaw = 180.0
+weapon = "p9"
+behaviour = "guard"
+health = 40.0
+
+[[spawn]]
+id = "g3"
+enemy = "gang"
+at = "at:64,374"
+yaw = 180.0
+weapon = "p9"
+behaviour = "guard"
+health = 40.0
+
+[[spawn]]
+id = "g4"
+enemy = "gang"
+at = "at:30,384"
+yaw = 150.0
+weapon = "p9"
+behaviour = "guard"
+health = 40.0
+
+[[spawn]]
+id = "g5"
+enemy = "gang"
+at = "at:72,386"
+yaw = 210.0
+weapon = "p9"
+behaviour = "guard"
+health = 40.0
+
+[[step]]
+kind = "kill"
+targets = ["g1", "g2", "g3", "g4", "g5"]
+objective = "Take down the ~r~dock gang~s~."
+on_start = [{ give = { weapon = "p9", ammo = 90 } }, { armor = 50 }]
+
+[[fail]]
+when = { died = "player" }
+reason = "You were taken down."

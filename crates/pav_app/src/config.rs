@@ -27,18 +27,28 @@ pub struct AppConfig {
     pub dev_keys: bool,
     /// The game's sound cues (a `pav_audio::Bank` file) over the engine's.
     pub sound_bank: Option<&'static str>,
+    /// A plain start (nothing named a scene, a room or a studio) opens with the splash, then the
+    /// pavilion's plaza, where the game and the tools are places (upstream's #86). A game with its
+    /// own frontend starts in `default_scene` instead.
+    pub plaza_start: bool,
+    /// The game's own line book (AI Hub Languages v1, `pav_core::lines`): menus, HUD and help in
+    /// the player's language. None: Shardfall's (`arpg::lines::book`).
+    pub lines: Option<fn() -> pav_core::lines::Book>,
 }
 
 impl AppConfig {
-    /// The engine's own app: Shardfall, starting in its town.
+    /// The engine's own app: Shardfall, opening on the pavilion's plaza (its town is through the
+    /// plaza's rift).
     pub fn shardfall() -> Self {
         Self {
             title: "Shardfall",
             stem: "shardfall",
-            default_scene: "town",
+            default_scene: "world",
             touch: TouchMode::Controls,
             dev_keys: true,
             sound_bank: None,
+            plaza_start: true,
+            lines: None,
         }
     }
 

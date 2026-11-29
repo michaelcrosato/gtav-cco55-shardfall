@@ -140,7 +140,7 @@ fn a_save_round_trips_into_a_fresh_game() {
     assert_eq!(g.crew.members[0].cash, 350 + 777, "Dez's cash");
     assert!(g.crew.members[0].owned[5], "Dez's marksman rifle");
     assert!(g.missions.passed("dev_test"));
-    assert_eq!(g.phone.messages.first().map(|m| m.body.as_str()), Some("Remember the plan."));
+    assert_eq!(g.phone.messages.first().map(|m| m.body.en.as_str()), Some("Remember the plan."));
     assert!((g.sky.hour - 21.5).abs() < 0.2, "the clock: {}", g.sky.hour);
     assert!(g.player_point(&t).distance(roxy_at) < 2.0, "Roxy where she was");
     assert_eq!(t.player().unwrap().character.as_ref().unwrap().puppet.as_ref().unwrap().shirt, "#c8242c", "dressed as Roxy");

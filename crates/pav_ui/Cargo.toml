@@ -6,16 +6,13 @@ publish.workspace = true
 
 [dependencies]
 pav_core.workspace = true
+glam.workspace = true
 egui.workspace = true
 egui-wgpu.workspace = true
 wgpu.workspace = true
-glam.workspace = true
+serde.workspace = true
+web-time.workspace = true
 log.workspace = true
-
-[dev-dependencies]
-# examples/gallery.rs renders every demo page on a headless GPU.
-pav_render.workspace = true
-anyhow.workspace = true
 
 [lints]
 workspace = true

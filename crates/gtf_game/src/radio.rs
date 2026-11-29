@@ -26,6 +26,8 @@ use pav_core::present::Music;
 use pav_core::radio::{Segment, SegmentKind, SongMeta, StationDef, Voice, at, mix, speech_seconds};
 use serde::{Deserialize, Serialize};
 
+use crate::lines::{Text, TextArg, key_id};
+
 /// `radio.toml`.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -138,6 +140,14 @@ pub struct Scanner {
     pub air: Vec<String>,
 }
 
+impl Scanner {
+    /// Who the subtitles say is talking, in the player's language ("SPPD DISPATCH"; "" for no
+    /// one named).
+    pub fn speaker(&self) -> String {
+        if self.name.is_empty() { String::new() } else { crate::lines::data("radio.scanner.name", &self.name) }
+    }
+}
+
 /// Names for where things happen, as phrases a report can use ("near the Pretzel").
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -227,8 +237,9 @@ pub fn parse(text: &str) -> Result<RadioDef> {
 /// What a stretch of talk says.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Words {
-    /// Its words, fixed (a headline, an ad, the DJ's line).
-    Said(String),
+    /// Its words, fixed (a headline, an ad, the DJ's line): a line of the book (shown in the
+    /// player's language; its English sets how long it is said) or, for an ad, English words.
+    Said(Text),
     /// Worked out as it goes on air: the traffic (from the heat), the weather.
     Traffic,
     Weather,
@@ -258,6 +269,11 @@ fn fill(text: &str, keys: &[(&str, &str)]) -> String {
     for (k, v) in keys {
         s = s.replace(&format!("{{{k}}}"), v);
     }
+    tidy(s)
+}
+
+/// A filled line's full stops: one where a name ending in one ends the sentence.
+fn tidy(s: String) -> String {
     let mut s = s.replace(".. ", ". ");
     if s.ends_with("..") && !s.ends_with("...") {
         s.pop();
@@ -268,7 +284,11 @@ fn fill(text: &str, keys: &[(&str, &str)]) -> String {
 /// The `k`th pick of a pool, all different until it runs out: a stride through it from a
 /// start the hash gives.
 fn nth<T>(pool: &[T], h: u64, k: usize) -> &T {
-    let n = pool.len();
+    &pool[nth_index(pool.len(), h, k)]
+}
+
+/// [`nth`]'s pick as an index into a pool of `n`.
+fn nth_index(n: usize, h: u64, k: usize) -> usize {
     let gcd = |mut a: usize, mut b: usize| {
         while b != 0 {
             (a, b) = (b, a % b);
@@ -276,7 +296,7 @@ fn nth<T>(pool: &[T], h: u64, k: usize) -> &T {
         a
     };
     let stride = [7, 5, 3, 11, 13, 1].into_iter().find(|s| gcd(*s, n) == 1).unwrap_or(1);
-    &pool[((h % n as u64) as usize + k * stride) % n]
+    ((h % n as u64) as usize + k * stride) % n
 }
 
 /// A slot of a talk station: its lines in order (jingles before the ad lines over them).
@@ -287,12 +307,21 @@ fn program(st: &StationDef, talk: &Talk, index: u64) -> Vec<Line> {
     let station = format!("{} {}", st.name, st.freq);
     let anchor = talk.voices.get("anchor").map_or(String::new(), |s| s.name.clone());
     let keys = [("station", station.as_str()), ("anchor", anchor.as_str())];
+    // The station's own words as a line of the book (`radio.talk.<station>.<which>`): the
+    // English filled in, the blanks kept for the player's language.
+    let id = key_id(&st.id);
+    let said = |which: &str, en: &str| Text {
+        id: format!("radio.talk.{id}.{which}"),
+        en: fill(en, &keys),
+        args: keys.iter().map(|(k, v)| (k.to_string(), TextArg::Text(v.to_string()))).collect(),
+    };
     let mut out = Vec::new();
     let mut t = 0.0f32;
     let mut used: BTreeMap<&str, usize> = BTreeMap::new();
-    let voice = |out: &mut Vec<Line>, t: &mut f32, role: &str, text: String, h: u64| {
+    let voice = |out: &mut Vec<Line>, t: &mut f32, role: &str, text: Text, h: u64| {
         let Some(s) = speaker(role) else { return };
-        let seconds = speech_seconds(&text, s.voice.rate).clamp(1.0, 14.0);
+        // (Said for as long as the English takes, in any language: AI Hub Languages v1.)
+        let seconds = speech_seconds(&text.en, s.voice.rate).clamp(1.0, 14.0);
         out.push(Line {
             seg: Segment { kind: SegmentKind::Voice, start: *t, seconds, voice: s.voice, seed: h },
             speaker: s.name.clone(),
@@ -310,7 +339,10 @@ fn program(st: &StationDef, talk: &Talk, index: u64) -> Vec<Line> {
             *e += 1;
             *e - 1
         };
-        let pick = |pool: &[String], salt: u64| fill(nth(pool, mix(h0 ^ salt), k), &keys);
+        let pick = |which: &str, pool: &[String], salt: u64| {
+            let i = nth_index(pool.len(), mix(h0 ^ salt), k);
+            said(&format!("{which}.{i}"), &pool[i])
+        };
         match block.as_str() {
             "sounder" => {
                 out.push(Line {
@@ -320,9 +352,9 @@ fn program(st: &StationDef, talk: &Talk, index: u64) -> Vec<Line> {
                 });
                 t += 3.6;
             }
-            "intro" => voice(&mut out, &mut t, "anchor", pick(&talk.intro, 1), h),
-            "headline" => voice(&mut out, &mut t, "anchor", pick(&talk.headlines, 2), h),
-            "signoff" => voice(&mut out, &mut t, "anchor", pick(&talk.signoff, 3), h),
+            "intro" => voice(&mut out, &mut t, "anchor", pick("intro", &talk.intro, 1), h),
+            "headline" => voice(&mut out, &mut t, "anchor", pick("headline", &talk.headlines, 2), h),
+            "signoff" => voice(&mut out, &mut t, "anchor", pick("signoff", &talk.signoff, 3), h),
             "ad" => {
                 let ad = nth(&talk.ads, mix(h0 ^ 4), k);
                 let Some(s) = speaker("ads") else { continue };
@@ -338,7 +370,8 @@ fn program(st: &StationDef, talk: &Talk, index: u64) -> Vec<Line> {
                     out.push(Line {
                         seg: Segment { kind: SegmentKind::Voice, start: u, seconds, voice: s.voice, seed: h ^ (i as u64 + 1) },
                         speaker: s.name.clone(),
-                        words: Words::Said(fill(l, &keys)),
+                        // (The ads stay English flavour, as the billboards do.)
+                        words: Words::Said(Text::raw(fill(l, &keys))),
                     });
                     u += seconds + 0.35;
                 }
@@ -358,10 +391,11 @@ fn program(st: &StationDef, talk: &Talk, index: u64) -> Vec<Line> {
                 t += window + 0.7;
             }
             "call" => {
-                let c = nth(&talk.calls, mix(h0 ^ 5), k);
-                voice(&mut out, &mut t, "anchor", fill(&c.host, &keys), h);
-                voice(&mut out, &mut t, "caller", fill(&c.caller, &keys), h ^ 1);
-                voice(&mut out, &mut t, "anchor", fill(&c.reply, &keys), h ^ 2);
+                let ci = nth_index(talk.calls.len(), mix(h0 ^ 5), k);
+                let c = &talk.calls[ci];
+                voice(&mut out, &mut t, "anchor", said(&format!("call.{ci}.host"), &c.host), h);
+                voice(&mut out, &mut t, "caller", said(&format!("call.{ci}.caller"), &c.caller), h ^ 1);
+                voice(&mut out, &mut t, "anchor", said(&format!("call.{ci}.reply"), &c.reply), h ^ 2);
             }
             _ => {}
         }
@@ -384,14 +418,17 @@ fn dj_line(def: &RadioDef, st: &StationDef, song: &SongMeta) -> Option<Line> {
     if h % 100 >= dj.talks as u64 {
         return None;
     }
-    let text = fill(
-        &dj.lines[((h >> 8) % dj.lines.len() as u64) as usize],
-        &[("title", &song.title), ("artist", &song.artist), ("station", &st.name)],
-    );
+    let i = ((h >> 8) % dj.lines.len() as u64) as usize;
+    let keys = [("title", song.title.as_str()), ("artist", song.artist.as_str()), ("station", st.name.as_str())];
+    let text = Text {
+        id: format!("radio.dj.{}.{i}", key_id(&st.id)),
+        en: fill(&dj.lines[i], &keys),
+        args: keys.iter().map(|(k, v)| (k.to_string(), TextArg::Text(v.to_string()))).collect(),
+    };
     // After the ident's motif; done before the next song.
     let start = song.seconds + 2.8;
     let room = (st.slot.max(30.0) - start - 1.0).max(1.0);
-    let seconds = speech_seconds(&text, dj.voice.rate).clamp(1.0, room);
+    let seconds = speech_seconds(&text.en, dj.voice.rate).clamp(1.0, room);
     Some(Line {
         seg: Segment { kind: SegmentKind::Voice, start, seconds, voice: dj.voice, seed: h },
         speaker: st.dj.clone(),
@@ -459,28 +496,33 @@ pub fn report(def: &RadioDef, station: &str, words: &Words, h: u64, news: &News)
             let pool = talk.weather.get(&news.weather).or_else(|| talk.weather.get("clear"));
             pool.map_or(String::new(), |p| pick(p, &news.player))
         }
-        Words::Said(s) => s.clone(),
+        Words::Said(s) => s.en.clone(),
         Words::Nothing => String::new(),
     }
 }
 
 impl Places {
-    /// A place's phrase for where `p` is: a named area, up on the freeway, near a landmark, a
-    /// wide area, or the zone around.
+    /// A place's phrase for where `p` is, in English (the radio's reports): see [`Places::text`].
     pub fn name(&self, city: &pav_world::City, p: Vec3) -> String {
+        self.text(city, p).en
+    }
+
+    /// A place's phrase for where `p` is, as a line (`radio.place.*`; shown with `Text::show`): a
+    /// named area, up on the freeway, near a landmark, a wide area, or the zone around.
+    pub fn text(&self, city: &pav_world::City, p: Vec3) -> Text {
         let flat = Vec2::new(p.x, p.z);
         let cell = city.grid.cell_of(flat);
         let area = |wide: bool| {
-            self.area.iter().find(|a| {
+            self.area.iter().enumerate().find(|(_, a)| {
                 let [[x0, z0], [x1, z1]] = a.cells;
                 a.wide == wide && (x0..=x1).contains(&cell.x) && (z0..=z1).contains(&cell.y)
             })
         };
-        if let Some(a) = area(false) {
-            return a.at.clone();
+        if let Some((i, a)) = area(false) {
+            return Text::data(format!("radio.place.area.{i}"), &a.at);
         }
         if !self.freeway.is_empty() && p.y > city.ground_y(flat) + 6.0 {
-            return self.freeway.clone();
+            return Text::data("radio.place.freeway", &self.freeway);
         }
         let reach = if self.reach > 0.0 { self.reach } else { 40.0 };
         let half = Vec2::splat(city.grid.cell * 0.5);
@@ -497,10 +539,13 @@ impl Places {
             .filter(|(d, _)| *d < reach)
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, l)) = near {
-            return self.landmarks.get(&l.key).cloned().unwrap_or_else(|| format!("near {}", l.name));
+            return match self.landmarks.get(&l.key) {
+                Some(ph) => Text::data(format!("radio.place.landmark.{}", key_id(&l.key)), ph),
+                None => near_landmark(&l.name),
+            };
         }
-        if let Some(a) = area(true) {
-            return a.at.clone();
+        if let Some((i, a)) = area(true) {
+            return Text::data(format!("radio.place.area.{i}"), &a.at);
         }
         // Roads have no zone: the nearest zoned cell around.
         for r in 0..4i32 {
@@ -512,12 +557,38 @@ impl Places {
                     if let Some(z) = city.grid.zone(cell + IVec2::new(dx, dz))
                         && let Some(ph) = self.zones.get(z)
                     {
-                        return ph.clone();
+                        return Text::data(format!("radio.place.zone.{}", key_id(z)), ph);
                     }
                 }
             }
         }
-        self.elsewhere.clone()
+        Text::data("radio.place.elsewhere", &self.elsewhere)
+    }
+
+    /// The line a phrase [`Places::name`] gave is (none of them: the words as they are).
+    pub fn phrase(&self, at: &str) -> Text {
+        if at.is_empty() {
+            return Text::raw(at);
+        }
+        if at == self.freeway {
+            return Text::data("radio.place.freeway", at);
+        }
+        if let Some(i) = self.area.iter().position(|a| a.at == at) {
+            return Text::data(format!("radio.place.area.{i}"), at);
+        }
+        if let Some(k) = self.landmarks.iter().find(|(_, v)| *v == at).map(|(k, _)| k) {
+            return Text::data(format!("radio.place.landmark.{}", key_id(k)), at);
+        }
+        if let Some(z) = self.zones.iter().find(|(_, v)| *v == at).map(|(z, _)| z) {
+            return Text::data(format!("radio.place.zone.{}", key_id(z)), at);
+        }
+        if at == self.elsewhere {
+            return Text::data("radio.place.elsewhere", at);
+        }
+        match at.strip_prefix("near ") {
+            Some(name) => near_landmark(name),
+            None => Text::raw(at),
+        }
     }
 
     /// Somewhere (`h` picks): a named area or a zone's phrase.
@@ -527,13 +598,41 @@ impl Places {
     }
 }
 
-/// A line of police scanner chatter on air.
+/// "near <landmark>": a landmark without a phrase of its own.
+fn near_landmark(name: &str) -> Text {
+    Text { id: "radio.place.near".into(), en: format!("near {name}"), args: vec![("name".into(), TextArg::from(name))] }
+}
+
+/// A line of police scanner chatter on air: shown with [`Chatter::show`] (the subtitle), its
+/// English in [`Chatter::en`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Chatter {
-    pub text: String,
+    /// The dispatcher's line (`radio.scanner.*`), its code, unit and place filled in.
+    pub line: Text,
+    /// Where the police last saw the player (a place's line), shown in `{at}`.
+    #[serde(default)]
+    pub place: Text,
     /// Seconds since the squelch, and how long until the closing one.
     pub age: f32,
     pub seconds: f32,
+}
+
+impl Chatter {
+    /// The words on screen, in the player's language: the line, its place too.
+    pub fn show(&self) -> String {
+        let mut line = self.line.clone();
+        for (k, v) in &mut line.args {
+            if k == "at" {
+                *v = TextArg::Text(self.place.show());
+            }
+        }
+        tidy(line.show())
+    }
+
+    /// The words in English (tests, the status).
+    pub fn en(&self) -> &str {
+        &self.line.en
+    }
 }
 
 /// Seconds of squelch and beep before the dispatcher talks.
@@ -548,11 +647,16 @@ pub fn chatter(def: &RadioDef, n: u32, stars: u8, at: &str) -> Option<Chatter> {
         return None;
     }
     let h = mix(0x5ca7 ^ (n as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ stars as u64);
-    let pool = if stars >= 3 && !s.air.is_empty() && h.is_multiple_of(3) { &s.air } else { &s.lines };
-    let pick = |p: &[String], k: u64| p.get((k % p.len().max(1) as u64) as usize).cloned().unwrap_or_default();
-    let text = fill(&pick(pool, h >> 8), &[("code", &pick(&s.codes, h >> 24)), ("unit", &pick(&s.units, h >> 40)), ("at", at)]);
-    let seconds = CHATTER_LEAD + speech_seconds(&text, CHATTER_RATE) + 0.15;
-    Some(Chatter { text, age: 0.0, seconds })
+    let (pool, kind) = if stars >= 3 && !s.air.is_empty() && h.is_multiple_of(3) { (&s.air, "air") } else { (&s.lines, "line") };
+    let at_k = |p: &[String], k: u64| (k % p.len().max(1) as u64) as usize;
+    let pick = |p: &[String], k: u64| p.get(at_k(p, k)).cloned().unwrap_or_default();
+    let (code, unit) = (pick(&s.codes, h >> 24), pick(&s.units, h >> 40));
+    let k = at_k(pool, h >> 8);
+    let en = fill(&pool[k], &[("code", &code), ("unit", &unit), ("at", at)]);
+    let seconds = CHATTER_LEAD + speech_seconds(&en, CHATTER_RATE) + 0.15;
+    let args = vec![("code".into(), TextArg::Text(code)), ("unit".into(), TextArg::Text(unit)), ("at".into(), TextArg::from(at))];
+    let line = Text { id: format!("radio.scanner.{kind}.{k}"), en, args };
+    Some(Chatter { line, place: def.places.phrase(at), age: 0.0, seconds })
 }
 
 /// A report said on air: which station, slot and line, and its words.
@@ -658,7 +762,7 @@ impl Radio {
     /// The words of line `i` of a slot: fixed, or as said when the report went on air.
     fn words(&self, si: usize, slot: u64, i: usize, l: &Line) -> Option<String> {
         match &l.words {
-            Words::Said(s) => Some(s.clone()),
+            Words::Said(s) => Some(s.show()),
             Words::Traffic | Words::Weather => {
                 self.said.iter().rev().find(|s| s.station == si && s.slot == slot && s.line == i).map(|s| s.text.clone())
             }
@@ -728,12 +832,89 @@ impl Radio {
         let (st, song, _) = self.now(def, t)?;
         let head = format!("{} {}", st.name.to_uppercase(), st.freq).trim().to_string();
         let line = if st.genre == "talk" {
-            format!("{} with {}", song.title, st.dj)
+            crate::tr!("radio.card.talk", show = &song.title, host = &st.dj)
         } else {
             format!("{} — {}", song.title, song.artist)
         };
         Some((head, line))
     }
+}
+
+/// The book's lines made from `content/freeway/radio.toml`: the DJs' lines on the radio card
+/// (`radio.dj.<station>.<i>`), the talk station's intros, headlines, sign-offs and call-ins in
+/// its subtitles (`radio.talk.<station>.intro.<i>`, `.headline.<i>`, `.signoff.<i>`,
+/// `.call.<i>.host|caller|reply`), the police scanner's words (`radio.scanner.name`,
+/// `.line.<i>`, `.air.<i>`) and the places they name (`radio.place.*`). Station, host and song
+/// names are names. The talk station's ads, traffic and weather stay English flavour, as the
+/// billboards do: the book's size is what every language repeats (`docs/gtf/HUB.md`).
+/// See `crate::lines`.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    for st in &d.station {
+        if let Some(dj) = d.dj.get(&st.id) {
+            let note = format!(
+                "{}, the DJ of {} (a music station), between songs: shown on the radio card. {{title}} and {{artist}} are the song just played, {{station}} the station. Casual, cheerful radio patter.",
+                st.dj, st.name
+            );
+            for (i, l) in dj.lines.iter().enumerate() {
+                b.add(format!("radio.dj.{}.{i}", key_id(&st.id)), l, Some(note.as_str()));
+            }
+        }
+        if let Some(t) = d.talk.get(&st.id) {
+            let id = key_id(&st.id);
+            let anchor = t.voices.get("anchor").map_or("the anchor", |s| s.name.as_str());
+            let on = format!("{anchor}, the news anchor of {}, a news and talk station (a subtitle)", st.name);
+            let blanks = "{station} is the station's name and frequency, {anchor} the anchor's name.";
+            let intro = format!("{on}, opening the news. {blanks}");
+            for (i, l) in t.intro.iter().enumerate() {
+                b.add(format!("radio.talk.{id}.intro.{i}"), l, Some(intro.as_str()));
+            }
+            let headline = format!("{on}: a satirical news headline, read deadpan.");
+            for (i, l) in t.headlines.iter().enumerate() {
+                b.add(format!("radio.talk.{id}.headline.{i}"), l, Some(headline.as_str()));
+            }
+            let signoff = format!("{on}, closing the news. {blanks}");
+            for (i, l) in t.signoff.iter().enumerate() {
+                b.add(format!("radio.talk.{id}.signoff.{i}"), l, Some(signoff.as_str()));
+            }
+            for (i, c) in t.calls.iter().enumerate() {
+                let call = |who: &str| format!("A call-in on {} (a subtitle): {who}. The caller is a listener.", st.name);
+                b.add(
+                    format!("radio.talk.{id}.call.{i}.host"),
+                    &c.host,
+                    Some(call(&format!("{anchor}, the host, asks")).as_str()),
+                );
+                b.add(format!("radio.talk.{id}.call.{i}.caller"), &c.caller, Some(call("the caller answers").as_str()));
+                b.add(
+                    format!("radio.talk.{id}.call.{i}.reply"),
+                    &c.reply,
+                    Some(call(&format!("{anchor}, the host, replies")).as_str()),
+                );
+            }
+        }
+    }
+    let s = &d.scanner;
+    b.add("radio.scanner.name", &s.name, Some("The police dispatcher, in the scanner's subtitles."));
+    let note = "Police dispatch (a subtitle): {code} a radio code, {unit} a call sign, {at} where.";
+    for (i, l) in s.lines.iter().enumerate() {
+        b.add(format!("radio.scanner.line.{i}"), l, Some(note));
+    }
+    for (i, l) in s.air.iter().enumerate() {
+        b.add(format!("radio.scanner.air.{i}"), l, Some("The police helicopter (a subtitle): {at} is where."));
+    }
+    let p = &d.places;
+    let note = Some("Where, in a scanner line's {at}: a place with its preposition.");
+    for (i, a) in p.area.iter().enumerate() {
+        b.add(format!("radio.place.area.{i}"), &a.at, note);
+    }
+    b.add("radio.place.freeway", &p.freeway, note);
+    for (k, v) in &p.landmarks {
+        b.add(format!("radio.place.landmark.{}", key_id(k)), v, note);
+    }
+    for (k, v) in &p.zones {
+        b.add(format!("radio.place.zone.{}", key_id(k)), v, note);
+    }
+    b.add("radio.place.elsewhere", &p.elsewhere, note);
 }
 
 #[cfg(test)]
@@ -821,7 +1002,7 @@ elsewhere = "in town"
         assert_ne!(p, program(st, &def.talk["news"], 4), "another slot, another order");
         assert_eq!(p[0].seg.kind, SegmentKind::Chime);
         let said: Vec<&str> =
-            p.iter().filter_map(|l| if let Words::Said(s) = &l.words { Some(s.as_str()) } else { None }).collect();
+            p.iter().filter_map(|l| if let Words::Said(s) = &l.words { Some(s.en.as_str()) } else { None }).collect();
         assert_eq!(said[0], "This is News 1. I'm Ann.");
         // Three headlines, all different.
         let heads: Vec<&&str> = said.iter().filter(|s| ["One.", "Two.", "Three."].contains(s)).collect();
@@ -932,12 +1113,34 @@ air = ["Air-1 over {at}."]
         )
         .unwrap();
         let c = chatter(&def, 0, 2, "on Sunset Row").unwrap();
-        assert_eq!(c.text, "Paloma-7, 10-80 on Sunset Row.");
+        assert_eq!(c.en(), "Paloma-7, 10-80 on Sunset Row.");
         // A place ending in a full stop ends the sentence once.
-        assert_eq!(chatter(&def, 0, 2, "outside Bang Bang Bros.").unwrap().text, "Paloma-7, 10-80 outside Bang Bang Bros.");
+        assert_eq!(chatter(&def, 0, 2, "outside Bang Bang Bros.").unwrap().en(), "Paloma-7, 10-80 outside Bang Bang Bros.");
         assert!(c.seconds > CHATTER_LEAD + 1.0);
         // At three stars and up, the air unit sometimes.
-        assert!((0..30).any(|n| chatter(&def, n, 3, "downtown").unwrap().text.starts_with("Air-1")));
-        assert!((0..30).all(|n| !chatter(&def, n, 2, "downtown").unwrap().text.starts_with("Air-1")));
+        assert!((0..30).any(|n| chatter(&def, n, 3, "downtown").unwrap().en().starts_with("Air-1")));
+        assert!((0..30).all(|n| !chatter(&def, n, 2, "downtown").unwrap().en().starts_with("Air-1")));
+    }
+
+    #[test]
+    fn the_scanners_words_and_places_are_lines() {
+        crate::lines::install();
+        let def = def().unwrap();
+        let book = crate::lines::book();
+        let p = &def.places;
+        let phrases = p.area.iter().map(|a| &a.at).chain(p.landmarks.values()).chain(p.zones.values());
+        for at in phrases.chain([&p.freeway, &p.elsewhere]) {
+            let t = p.phrase(at);
+            assert!(book.lines.contains_key(&t.id) && t.en == *at, "{at}: {t:?}");
+        }
+        let near = p.phrase("near Luxe Motors");
+        assert!(book.lines.contains_key("radio.place.near"));
+        assert_eq!((near.id.as_str(), near.show()), ("radio.place.near", "near Luxe Motors".to_string()));
+        for n in 0..40 {
+            let c = chatter(&def, n, 3, "outside Bang Bang Bros.").unwrap();
+            assert!(book.lines.contains_key(&c.line.id), "{}", c.line.id);
+            assert_eq!(c.show(), c.en(), "in English the subtitle is the line as said");
+        }
+        assert_eq!(def.scanner.speaker(), "SPPD DISPATCH");
     }
 }

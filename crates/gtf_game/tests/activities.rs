@@ -164,7 +164,7 @@ fn every_lost_shield_is_taken_by_walking_up_to_it_and_all_fifteen_pay() {
         assert!(took, "{}: walked up to it and took it", sh.id);
         let g = game(&s);
         let card = format!("Lost Shield {} of 15", n + 1);
-        assert!(g.notes.iter().any(|x| x.title == card && x.body == sh.trivia), "{}: its card '{card}'", sh.id);
+        assert!(g.notes.iter().any(|x| x.title.en == card && x.body.en == sh.trivia), "{}: its card '{card}'", sh.id);
         if n < 14 {
             assert_eq!(g.money, cash, "{}: no cash before the fifteenth", sh.id);
         }
@@ -172,7 +172,7 @@ fn every_lost_shield_is_taken_by_walking_up_to_it_and_all_fifteen_pay() {
     let g = game(&s);
     assert_eq!(g.money, cash + activities::shields::ALL_BONUS, "all fifteen pay $10,000");
     assert!(g.activities.shields.rewarded);
-    assert!(g.phone.messages.iter().any(|m| m.from == "dez" && m.body.contains("gold")), "Dez texts about the gold Kaze");
+    assert!(g.phone.messages.iter().any(|m| m.from == "dez" && m.body.en.contains("gold")), "Dez texts about the gold Kaze");
     assert!((g.completion() - 0.1).abs() < 1e-4, "the shields are a tenth of completion: {}", g.completion());
     // Near Dez's place (out of the camera's sight of it) the gold Kaze is put out at the kerb.
     let city = gtf_game::world::city().unwrap();

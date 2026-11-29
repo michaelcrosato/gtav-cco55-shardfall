@@ -1,0 +1,127 @@
+# Activities: stunt jumps, the Lost Shields, vigilante, random events, races and hold-ups (their banners and results).
+# Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+
+[lines]
+# Stunt jumps: the banner as the car comes down.
+"activity.stunt.bonus" = "UNIQUE STUNT BONUS"
+"activity.stunt.failed" = "STUNT FAILED"
+"activity.stunt.landed" = "{name} · ${cash}"
+"activity.stunt.again" = "{name} · again · ${cash}"
+
+# The Lost Shields: the card as one is found, Dez's text once all fifteen are.
+"activity.shield.card" = "Lost Shield {n} of {total}"
+"activity.shield.all" = "Fifteen shields. I looked up what they're worth: nothing. I had them gold-plate a Kaze instead. It's at my place. - D"
+
+# Vigilante: the phone's Jobs app, dispatch's notes, how a run ends, the banners and the HUD.
+"activity.vigilante.job.level" = "Level {level} · end it"
+"activity.vigilante.job.start" = "Start"
+"activity.vigilante.job.no_car" = "Needs a police car"
+"activity.vigilante.note.take_car" = "Take a police car: SPPD Central keeps a few out front."
+"activity.vigilante.note.dispatch" = "Dispatch"
+"activity.vigilante.note.spare" = "Your unit's done for. A spare car is parked {place}."
+"activity.vigilante.note.down" = { one = "Suspect down", other = "{count} suspects down" }
+"activity.vigilante.note.paid" = "+${cash}"
+"activity.vigilante.note.paid_left" = { one = "+${cash} · {count} to go", other = "+${cash} · {count} to go" }
+"activity.vigilante.note.casualty" = "Civilian casualty"
+"activity.vigilante.note.fine" = "-${cash}"
+"activity.vigilante.over.quit" = "You called it a day."
+"activity.vigilante.over.stopped" = "Stopped."
+"activity.vigilante.over.wrecked" = "The police car was wrecked."
+"activity.vigilante.over.left" = "You left the police car."
+"activity.vigilante.over.lost" = "Dispatch lost the suspects."
+"activity.vigilante.over.time" = "Time's up: the suspects got away."
+"activity.vigilante.over.escaped" = "A suspect got away."
+"activity.vigilante.banner.level" = "Level {level} of {of}"
+"activity.vigilante.banner.cleared" = "LEVEL {level} COMPLETE"
+"activity.vigilante.banner.patched" = "Your car is patched up"
+"activity.vigilante.banner.complete" = "{title} COMPLETE"
+"activity.vigilante.banner.earned" = "${cash} earned"
+"activity.vigilante.banner.over" = "{title} OVER"
+"activity.vigilante.objective.car" = "Get back in a ~b~police car~s~."
+"activity.vigilante.objective.call" = "Dispatch: {call}. Stand by."
+"activity.vigilante.objective.foot" = "Take down the ~r~suspects~s~ on foot."
+"activity.vigilante.objective.ram" = { one = "Take down the ~r~suspects~s~: ram their car until they bail ({count} left).", other = "Take down the ~r~suspects~s~: ram their car until they bail ({count} left)." }
+"activity.vigilante.objective.cleared" = "Level {level} complete."
+"activity.vigilante.timer.car" = "POLICE CAR"
+"activity.vigilante.meter" = "LEVEL {level}/{of}"
+"activity.vigilante.marker.car" = "Suspects"
+"activity.vigilante.marker.suspect" = "Suspect"
+"activity.vigilante.marker.police" = "Police car"
+
+# Purse Snatcher: the HUD, the markers, the note and how it ended.
+"activity.purse.objective.chase" = "Chase down the ~r~purse snatcher~s~."
+"activity.purse.objective.pick_up" = "Pick up the ~g~purse~s~."
+"activity.purse.objective.give" = "Give the purse back to ~b~its owner~s~, or walk off with it."
+"activity.purse.marker.thief" = "Thief"
+"activity.purse.marker.owner" = "Owner"
+"activity.purse.name" = "Purse"
+"activity.purse.note" = "Give it back to its owner, or keep it."
+"activity.purse.give" = "Give back the purse"
+"activity.purse.end.away" = "The thief got away."
+"activity.purse.end.taken" = "Someone else picked the purse up."
+"activity.purse.end.given" = "You gave the purse back. +${cash}"
+"activity.purse.end.kept" = "You kept the purse. +${cash}"
+
+# Getaway Needed: the same for the robber who needs a ride.
+"activity.getaway.shop" = "the shop"
+"activity.getaway.objective.wait" = "A ~b~robber~s~ outside {shop} needs a getaway driver: stop by them."
+"activity.getaway.objective.cops" = "Lose the cops."
+"activity.getaway.objective.drop" = "Drop the robber off {place}."
+"activity.getaway.objective.board" = "Wait for the ~b~robber~s~ to get in."
+"activity.getaway.objective.car" = "Get a car: the ~b~robber~s~ follows you."
+"activity.getaway.marker.robber" = "Robber"
+"activity.getaway.marker.drop" = "Drop-off"
+"activity.getaway.news" = "Getaway car spotted"
+"activity.getaway.end.other_ride" = "The robber found another ride."
+"activity.getaway.end.gone" = "The robber is gone."
+"activity.getaway.end.without" = "The robber got away without you."
+"activity.getaway.end.no_room" = "There was no room for the robber."
+"activity.getaway.end.dropped" = "You dropped the robber off {place}. +${cash}"
+"activity.getaway.end.dropped_at" = "You dropped the robber off at {place}. +${cash}"
+"activity.getaway.end.left" = "You left the robber behind."
+"activity.place.unknown" = "at the drop-off"
+
+[notes]
+"activity.stunt.landed" = "Under UNIQUE STUNT BONUS: the jump's name and its cash."
+"activity.stunt.again" = "The same, for a jump landed before."
+"activity.shield.card" = "A notification's title: one of the collectibles found."
+"activity.shield.all" = "A text from Dez (cocky young repo man), signed D."
+"activity.vigilante.job.level" = "The phone's Jobs app: the level under way; picking it ends the run."
+"activity.vigilante.job.start" = "The phone's Jobs app: picking it starts a run."
+"activity.vigilante.note.dispatch" = "A notification's title: the police dispatcher."
+"activity.vigilante.note.spare" = "{place}: where, with its preposition (in Los Mirados, near the pier...)."
+"activity.vigilante.note.paid" = "Cash for a takedown."
+"activity.vigilante.note.paid_left" = "Cash for a takedown, and the suspects still to catch."
+"activity.vigilante.note.fine" = "Cash docked for a passer-by killed on duty."
+"activity.vigilante.over.quit" = "Why a vigilante run ended (under VIGILANTE OVER)."
+"activity.vigilante.banner.level" = "Under VIGILANTE as a level begins."
+"activity.vigilante.banner.complete" = "{title}: the activity's name, in capitals."
+"activity.vigilante.banner.over" = "{title}: the activity's name, in capitals."
+"activity.vigilante.objective.call" = "{call}: what dispatch reports (a stolen car...)."
+"activity.vigilante.timer.car" = "Timer: the seconds left to get back in a police car."
+"activity.vigilante.meter" = "Meter: the level, of how many."
+"activity.vigilante.marker.car" = "The marker over a getaway car."
+"activity.purse.objective.give" = "Walk off with it: keep the purse."
+"activity.purse.give" = "Button prompt by the purse's owner."
+"activity.getaway.shop" = "Fills {shop} when the shop has no name."
+"activity.getaway.objective.wait" = "{shop}: the shop's name (Gas-N-Grab...)."
+"activity.getaway.objective.drop" = "{place}: where, with its preposition (in Los Mirados...), its name in yellow."
+"activity.getaway.news" = "Under the wanted stars."
+"activity.getaway.end.dropped" = "{place}: where, with its preposition (in Los Mirados...)."
+"activity.getaway.end.dropped_at" = "{place}: where, a place without a preposition (downtown)."
+"activity.place.unknown" = "Where, for a place without a name."
+
+[max]
+"activity.vigilante.job.start" = 20
+"activity.vigilante.job.no_car" = 24
+"activity.vigilante.timer.car" = 14
+"activity.vigilante.meter" = 16
+"activity.vigilante.marker.car" = 16
+"activity.vigilante.marker.suspect" = 16
+"activity.vigilante.marker.police" = 16
+"activity.purse.marker.thief" = 16
+"activity.purse.marker.owner" = 16
+"activity.purse.name" = 16
+"activity.purse.give" = 26
+"activity.getaway.marker.robber" = 16
+"activity.getaway.marker.drop" = 16

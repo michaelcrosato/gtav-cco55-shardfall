@@ -360,6 +360,7 @@ fn shop_sign(seed: u64, grid: &Grid, lot: &Lot, rules: &ZoneRules, band: &Band, 
         color: Color::hex(ink),
         mode: LabelMode::Wall,
         facing,
+        lean: 0.0,
     });
     if r.f32() < signs.neon && !signs.neon_colors.is_empty() {
         let tube =
@@ -486,6 +487,7 @@ fn landmark(def: &DistrictDef, grid: &Grid, terrain: &Terrain, i: usize, l: &cra
         color: Color::hex("#f4f1ea"),
         mode: LabelMode::Billboard,
         facing: Default::default(),
+        lean: 0.0,
     });
 }
 
@@ -569,5 +571,6 @@ fn lookout(grid: &Grid, min: Vec2, max: Vec2, terrain: &Terrain, l: &crate::def:
         color: Color::hex("#f4f1ea"),
         mode: LabelMode::Billboard,
         facing: Default::default(),
+        lean: 0.0,
     });
 }

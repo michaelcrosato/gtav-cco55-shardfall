@@ -1,0 +1,31 @@
+# The 52in1 moment pier-ramp (jump, 20 s; crates/gtf_game/src/session.rs): opened straight into,
+# in an Okami Kaze on the beach road lined up with the Pier Ramp. Won on landing past the pier's
+# approach walk; a short landing leaves time to go round and try again.
+
+key = "mo_pier_ramp"
+title = "The Pier Ramp"
+protagonist = ""
+text = "Land the Pier Ramp stunt jump."
+start = "at:-334,330"
+time = { at = "17:30", lock = true }
+weather = "clear"
+
+[[spawn]]
+id = "kaze"
+vehicle = "okami_kaze"
+at = "at:-330,330"
+yaw = 90.0
+paint = 0
+driver = "player"
+
+[[step]]
+kind = "jump"
+gates = ["at:-322,330", "at:-194,330"]
+target = "at:-140,330"
+radius = 16.0
+vehicle = "kaze"
+objective = "Floor it off the ~y~Pier Ramp~s~ and land it."
+
+[[fail]]
+when = { destroyed = "kaze" }
+reason = "The Kaze was wrecked."

@@ -1,0 +1,51 @@
+{
+  "_about": "52in1's catalogue and session tags for Grand Theft Freeway-BX (AI Hub Catalogue v1 and Session Protocol v1, docs/gtf/HUB.md). scripts/build-gtf-web.sh --hub hands this file to scripts/pack_single_html.py, which writes the tags into the page's <head>; hub:model and hub:effort come from --model and --effort, given when the package is made (scripts/gtf-hub-package.sh), never written here. moments must match gtf_game's moments (crates/gtf_game/tests/session.rs checks).",
+  "name": "Grand Theft Freeway-BX",
+  "tagline": "Three crooks, one freeway, one perfect job",
+  "description": "An open-world crime caper in Paloma Bay: steal any car, outrun five stars of police, switch between three crooks and pull the Freeway Job.",
+  "theme_color": "#ff7a3d",
+  "type": "Game",
+  "genre": "Action",
+  "tags": [
+    "open world",
+    "crime",
+    "vehicles",
+    "third-person",
+    "gamepad"
+  ],
+  "controls": "WASD to move or drive; mouse to look; click to fire; F to take a car; Space to jump or handbrake; Shift to sprint; M for the map; Esc to pause; gamepad to play",
+  "harness": "Claude Code",
+  "source": "Grand Theft Auto V",
+  "series": "Grand Theft Auto",
+  "webgpu": "required",
+  "players": "1-4",
+  "multiplayer": [
+    "parallel 1-4",
+    "ghost 1-4",
+    "moments 1-4"
+  ],
+  "dualsense": [
+    "light bar",
+    "adaptive triggers",
+    "haptics",
+    "touchpad"
+  ],
+  "session_mode": "parallel",
+  "session_players": "1-4",
+  "session_minutes": 6,
+  "goals": {
+    "default": "Earn the most cash before time runs out",
+    "parallel": "Earn the most cash before time runs out",
+    "ghost": "Earn the most cash before time runs out",
+    "moments": "Clear each moment's goal before its time runs out"
+  },
+  "session_howto": "WASD or left stick to move and drive; F or Triangle to take a car; click to fire",
+  "moments": [
+    "pier-ramp jump 20 Land the Pier Ramp stunt jump",
+    "freeway-gap jump 20 Clear the Freeway Gap in one piece",
+    "lose-the-cops escape 45 Lose your two wanted stars",
+    "repo-run park 40 Steal the marked car and park it at the lot",
+    "dock-shootout defeat 40 Take down the dock gang",
+    "pretzel-sprint race 45 Win the sprint through the Pretzel"
+  ]
+}

@@ -49,9 +49,12 @@ for (let i = 1; i < args.length; i++) {
 }
 mkdirSync(out, { recursive: true });
 
+// The cloud image's Chromium wrapper drops --use-angle=swiftshader unless CHROMIUM_KEEP_GL_SWITCHES=1,
+// and without that switch the WebGPU device is lost ("Destroyed") as the game first draws.
 const browser = await chromium.launch({
   args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulkan=swiftshader',
          '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+  env: { ...process.env, CHROMIUM_KEEP_GL_SWITCHES: '1' },
 });
 const context = mobile
   ? await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 })

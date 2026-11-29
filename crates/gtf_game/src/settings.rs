@@ -23,13 +23,14 @@ pub enum Quality {
 impl Quality {
     pub const ALL: [Quality; 5] = [Quality::Auto, Quality::Low, Quality::Medium, Quality::High, Quality::Ultra];
 
-    pub fn name(self) -> &'static str {
+    /// The preset's name as the player reads it.
+    pub fn name(self) -> String {
         match self {
-            Quality::Auto => "Auto",
-            Quality::Low => "Low",
-            Quality::Medium => "Medium",
-            Quality::High => "High",
-            Quality::Ultra => "Ultra",
+            Quality::Auto => crate::tr!("settings.quality.auto"),
+            Quality::Low => crate::tr!("settings.quality.low"),
+            Quality::Medium => crate::tr!("settings.quality.medium"),
+            Quality::High => crate::tr!("settings.quality.high"),
+            Quality::Ultra => crate::tr!("settings.quality.ultra"),
         }
     }
 
@@ -97,7 +98,9 @@ impl Default for Settings {
             dynamic_res: true,
             vsync: true,
             brightness: 1.0,
-            fps: true,
+            // Off until asked for (HUD → the frame-rate readout): 52in1's covers and sessions show
+            // the game alone (PROGRESS.md, Decisions, 2026-11-29).
+            fps: false,
             hud_scale: 1.0,
             safe_area: 0.05,
             aim_assist: 1.0,
@@ -118,36 +121,47 @@ impl Default for Settings {
     }
 }
 
-/// The settings pages, in tab order.
+/// The settings pages, in tab order (their ids: `page_names` gives what the tabs say).
 pub const PAGES: [&str; 5] = ["AUDIO", "DISPLAY", "HUD", "CONTROLS", "ACCESSIBILITY"];
 
-const GLYPHS: [(GlyphStyle, &str); 4] = [
-    (GlyphStyle::Auto, "Automatic"),
-    (GlyphStyle::PlayStation, "PlayStation"),
-    (GlyphStyle::Xbox, "Xbox"),
-    (GlyphStyle::Keyboard, "Keyboard"),
-];
+/// The settings pages' names as the player reads them, in tab order (`PAGES`).
+pub fn page_names() -> Vec<String> {
+    vec![
+        crate::tr!("settings.tab.audio"),
+        crate::tr!("settings.tab.display"),
+        crate::tr!("settings.tab.hud"),
+        crate::tr!("settings.tab.controls"),
+        crate::tr!("settings.tab.accessibility"),
+    ]
+}
 
-fn slider(id: &str, label: &str, v: f32, text: String) -> MenuItem {
-    MenuItem {
-        id: id.into(),
-        label: label.into(),
-        value: ItemValue::Slider { value: v.clamp(0.0, 1.0), text },
-        enabled: true,
-        note: None,
+/// The button prompts' styles, in the choice's order.
+const GLYPHS: [GlyphStyle; 4] = [GlyphStyle::Auto, GlyphStyle::PlayStation, GlyphStyle::Xbox, GlyphStyle::Keyboard];
+
+/// A button prompt style's name (the consoles' names are names: as they are).
+fn glyph_name(g: GlyphStyle) -> String {
+    match g {
+        GlyphStyle::Auto => crate::tr!("settings.controls.prompts.auto"),
+        GlyphStyle::PlayStation => "PlayStation".into(),
+        GlyphStyle::Xbox => "Xbox".into(),
+        GlyphStyle::Keyboard => crate::tr!("settings.controls.prompts.keyboard"),
     }
 }
 
-fn toggle(id: &str, label: &str, on: bool) -> MenuItem {
-    MenuItem { id: id.into(), label: label.into(), value: ItemValue::Toggle { on }, enabled: true, note: None }
+fn slider(id: &str, label: String, v: f32, text: String) -> MenuItem {
+    MenuItem { id: id.into(), label, value: ItemValue::Slider { value: v.clamp(0.0, 1.0), text }, enabled: true, note: None }
 }
 
-fn choice(id: &str, label: &str, options: Vec<String>, index: usize) -> MenuItem {
-    MenuItem { id: id.into(), label: label.into(), value: ItemValue::Choice { options, index }, enabled: true, note: None }
+fn toggle(id: &str, label: String, on: bool) -> MenuItem {
+    MenuItem { id: id.into(), label, value: ItemValue::Toggle { on }, enabled: true, note: None }
+}
+
+fn choice(id: &str, label: String, options: Vec<String>, index: usize) -> MenuItem {
+    MenuItem { id: id.into(), label, value: ItemValue::Choice { options, index }, enabled: true, note: None }
 }
 
 fn pct(v: f32) -> String {
-    format!("{}%", (v * 100.0).round())
+    crate::tr!("settings.percent", percent = (v * 100.0).round() as i64)
 }
 
 /// The radio's stations (id, name), for the default station's choices.
@@ -159,75 +173,103 @@ impl Settings {
     /// The items on settings page `page` (`web`: the browser's, where the page owns full screen
     /// and v-sync).
     pub fn items(&self, page: usize, web: bool) -> Vec<MenuItem> {
+        use crate::tr;
         let stations = stations();
         match page {
             0 => {
-                let mut names = vec!["The car's own".to_string()];
+                // (The stations' names are names: as they are.)
+                let mut names = vec![tr!("settings.audio.station.own")];
                 names.extend(stations.iter().map(|s| s.1.clone()));
                 let at = self.station.as_ref().and_then(|s| stations.iter().position(|x| &x.0 == s)).map_or(0, |i| i + 1);
                 vec![
-                    slider("master", "Master volume", self.master, pct(self.master)),
-                    slider("music", "Radio and music", self.music, pct(self.music)),
-                    slider("sfx", "Sound effects", self.sfx, pct(self.sfx)),
-                    slider("dialogue", "Dialogue", self.dialogue, pct(self.dialogue)),
-                    choice("station", "Radio station", names, at),
+                    slider("master", tr!("settings.audio.master"), self.master, pct(self.master)),
+                    slider("music", tr!("settings.audio.music"), self.music, pct(self.music)),
+                    slider("sfx", tr!("settings.audio.sfx"), self.sfx, pct(self.sfx)),
+                    slider("dialogue", tr!("settings.audio.dialogue"), self.dialogue, pct(self.dialogue)),
+                    choice("station", tr!("settings.audio.station"), names, at),
                 ]
             }
             1 => {
                 let mut v = vec![
                     choice(
                         "quality",
-                        "Graphics quality",
-                        Quality::ALL.iter().map(|q| q.name().to_string()).collect(),
+                        tr!("settings.display.quality"),
+                        Quality::ALL.iter().map(|q| q.name()).collect(),
                         self.quality as usize,
                     ),
-                    slider("render_scale", "Render scale", (self.render_scale - 0.5) / 0.5, pct(self.render_scale)),
-                    toggle("dynamic_res", "Dynamic resolution", self.dynamic_res),
-                    slider("brightness", "Brightness", (self.brightness - 0.7) / 0.6, pct(self.brightness)),
+                    slider(
+                        "render_scale",
+                        tr!("settings.display.render_scale"),
+                        (self.render_scale - 0.5) / 0.5,
+                        pct(self.render_scale),
+                    ),
+                    toggle("dynamic_res", tr!("settings.display.dynamic_res"), self.dynamic_res),
+                    slider("brightness", tr!("settings.display.brightness"), (self.brightness - 0.7) / 0.6, pct(self.brightness)),
                 ];
                 if !web {
-                    v.insert(0, toggle("fullscreen", "Full screen", self.fullscreen));
-                    v.push(toggle("vsync", "V-sync", self.vsync));
+                    v.insert(0, toggle("fullscreen", tr!("settings.display.fullscreen"), self.fullscreen));
+                    v.push(toggle("vsync", tr!("settings.display.vsync"), self.vsync));
                 }
                 v
             }
             2 => vec![
-                toggle("fps", "Frame rate readout", self.fps),
-                slider("hud_scale", "HUD size", (self.hud_scale - 0.8) / 0.4, pct(self.hud_scale)),
-                slider("safe_area", "HUD safe area", self.safe_area / 0.1, pct(self.safe_area)),
+                toggle("fps", tr!("settings.hud.fps"), self.fps),
+                slider("hud_scale", tr!("settings.hud.size"), (self.hud_scale - 0.8) / 0.4, pct(self.hud_scale)),
+                slider("safe_area", tr!("settings.hud.safe_area"), self.safe_area / 0.1, pct(self.safe_area)),
             ],
             3 => vec![
                 slider(
                     "aim_assist",
-                    "Aim assist",
+                    tr!("settings.controls.aim_assist"),
                     self.aim_assist,
-                    if self.aim_assist <= 0.0 { "Off".into() } else { pct(self.aim_assist) },
+                    if self.aim_assist <= 0.0 { tr!("settings.controls.aim_assist.off") } else { pct(self.aim_assist) },
                 ),
-                slider("sensitivity", "Camera speed X", (self.sensitivity - 0.4) / 1.6, format!("{:.1}", self.sensitivity)),
-                slider("sensitivity_y", "Camera speed Y", (self.sensitivity_y - 0.4) / 1.6, format!("{:.1}", self.sensitivity_y)),
-                toggle("invert_y", "Invert look", self.invert_y),
-                choice("sprint_toggle", "Sprint", vec!["Hold".into(), "Toggle".into()], self.sprint_toggle as usize),
-                toggle("vibration", "Vibration", self.vibration),
+                slider(
+                    "sensitivity",
+                    tr!("settings.controls.camera_x"),
+                    (self.sensitivity - 0.4) / 1.6,
+                    format!("{:.1}", self.sensitivity),
+                ),
+                slider(
+                    "sensitivity_y",
+                    tr!("settings.controls.camera_y"),
+                    (self.sensitivity_y - 0.4) / 1.6,
+                    format!("{:.1}", self.sensitivity_y),
+                ),
+                toggle("invert_y", tr!("settings.controls.invert_y"), self.invert_y),
+                choice(
+                    "sprint_toggle",
+                    tr!("settings.controls.sprint"),
+                    vec![tr!("settings.controls.sprint.hold"), tr!("settings.controls.sprint.toggle")],
+                    self.sprint_toggle as usize,
+                ),
+                toggle("vibration", tr!("settings.controls.vibration"), self.vibration),
                 choice(
                     "glyphs",
-                    "Button prompts",
-                    GLYPHS.iter().map(|(_, n)| n.to_string()).collect(),
-                    GLYPHS.iter().position(|(g, _)| *g == self.glyphs).unwrap_or(0),
+                    tr!("settings.controls.prompts"),
+                    GLYPHS.iter().map(|g| glyph_name(*g)).collect(),
+                    GLYPHS.iter().position(|g| *g == self.glyphs).unwrap_or(0),
                 ),
             ],
             _ => vec![
-                toggle("subtitles", "Subtitles", self.subtitles),
-                slider("subtitle_size", "Subtitle size", (self.subtitle_size - 0.8) / 0.6, pct(self.subtitle_size)),
-                toggle("colorblind", "Colourblind blips", self.colorblind),
-                toggle("reduce_shake", "Reduce camera shake", self.reduce_shake),
-                toggle("high_contrast", "High-contrast HUD", self.high_contrast),
-                toggle("wheel_slowmo", "Wheel slow motion", self.wheel_slowmo),
-                toggle("recentre", "Camera recentres", self.recentre),
+                toggle("subtitles", tr!("settings.access.subtitles"), self.subtitles),
+                slider(
+                    "subtitle_size",
+                    tr!("settings.access.subtitle_size"),
+                    (self.subtitle_size - 0.8) / 0.6,
+                    pct(self.subtitle_size),
+                ),
+                toggle("colorblind", tr!("settings.access.colorblind"), self.colorblind),
+                toggle("reduce_shake", tr!("settings.access.reduce_shake"), self.reduce_shake),
+                toggle("high_contrast", tr!("settings.access.high_contrast"), self.high_contrast),
+                toggle("wheel_slowmo", tr!("settings.access.wheel_slowmo"), self.wheel_slowmo),
+                toggle("recentre", tr!("settings.access.recentre"), self.recentre),
             ],
         }
     }
 
-    pub fn quality_name(&self) -> &'static str {
+    /// The graphics preset's name as the player reads it.
+    pub fn quality_name(&self) -> String {
         self.quality.name()
     }
 
@@ -278,8 +320,8 @@ impl Settings {
             "high_contrast" => self.high_contrast = !self.high_contrast,
             "wheel_slowmo" => self.wheel_slowmo = !self.wheel_slowmo,
             "glyphs" => {
-                let i = GLYPHS.iter().position(|(g, _)| *g == self.glyphs).unwrap_or(0);
-                self.glyphs = GLYPHS[cycle(i, GLYPHS.len())].0;
+                let i = GLYPHS.iter().position(|g| *g == self.glyphs).unwrap_or(0);
+                self.glyphs = GLYPHS[cycle(i, GLYPHS.len())];
             }
             _ => {}
         }
@@ -305,8 +347,9 @@ mod tests {
         assert!(s.adjust("master", 1));
         assert!(!s.adjust("master", 1), "clamped at the top: no change");
         assert_eq!(s.master, 1.0);
+        assert!(!s.fps, "the readout is off until asked for");
         assert!(s.adjust("fps", 0));
-        assert!(!s.fps);
+        assert!(s.fps);
         assert!(s.adjust("glyphs", -1));
         assert_eq!(s.glyphs, GlyphStyle::Keyboard, "choices wrap");
         assert_eq!(s.quality, Quality::Auto, "the host picks unless the player does");

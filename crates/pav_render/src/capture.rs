@@ -9,22 +9,7 @@ pub const CAPTURE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormS
 
 /// Renders `scene` at `width` x `height` and returns tightly packed RGBA8 pixels.
 pub fn render_to_rgba(renderer: &mut Renderer, scene: &Scene, width: u32, height: u32) -> Result<Vec<u8>> {
-    let device = renderer.device().clone();
-    let queue = renderer.queue().clone();
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("capture"),
-        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: CAPTURE_FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let view = texture.create_view(&Default::default());
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("capture") });
-    renderer.render(&mut encoder, scene, &view, CAPTURE_FORMAT, (width, height));
-    read_texture(&device, &queue, encoder, &texture, width, height)
+    render_to_rgba_with(renderer, scene, width, height, |_, _, _, _| {})
 }
 
 /// The view format overlays draw into on a capture: the same texels as [`CAPTURE_FORMAT`] seen

@@ -1,0 +1,324 @@
+# The title screen, the main menu, the pause menu and its tabs, settings, saves, the credits and the attract mode; the
+# loading card, first-time tips, the completion stats and free roam's police and respray notifications. The intro and
+# loading cards' words and the attract mode's captions are made from frontend.toml and attract.toml (cards.rs,
+# attract.rs: card.*, attract.<scene>.caption). The UI gallery is a developer page: English only.
+# Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+
+[lines]
+# The boot splash (under the engine's name) and the title screen.
+"boot.engine" = "ENGINE"
+"title.press_any_button" = "PRESS ANY BUTTON"
+
+# The main menu.
+"main.continue" = "Continue"
+"main.continue.none" = "No saved game yet"
+"main.new_game" = "New Game"
+"main.free_roam" = "Free Roam"
+"main.settings" = "Settings"
+"main.about" = "About"
+"main.quit" = "Quit"
+
+# The button hints along the bottom of the menus, each beside its button.
+"menu.hint.select" = "Select"
+"menu.hint.back" = "Back"
+"menu.hint.adjust" = "Adjust"
+"menu.hint.change" = "Change"
+"menu.hint.next" = "Next"
+"menu.hint.skip" = "Skip"
+"menu.hint.open" = "Open"
+"menu.hint.resume" = "Resume"
+
+# The pause menu: its title and tabs.
+"pause.title" = "PAUSED"
+"pause.tab.map" = "MAP"
+"pause.tab.brief" = "BRIEF"
+"pause.tab.stats" = "STATS"
+"pause.tab.settings" = "SETTINGS"
+"pause.tab.game" = "GAME"
+
+# MAP: the waypoint's label, the hints and the blips shown (△ cycles them).
+"pause.map.waypoint" = "Waypoint"
+"pause.map.hint.waypoint" = "Waypoint"
+"pause.map.hint.legend" = "Legend"
+"pause.map.hint.zoom" = "Zoom"
+"pause.map.show.all" = "Show: ALL"
+"pause.map.show.missions" = "Show: MISSIONS"
+"pause.map.show.shops" = "Show: SHOPS"
+"pause.map.show.places" = "Show: PLACES"
+
+# STATS: the completion card and the activities card (after the protagonists' cards).
+"stats.completion" = "Completion"
+"stats.completion.percent" = "{percent}%"
+"stats.completion.story" = "Story missions {done}/{total}"
+"stats.completion.gold" = "Gold medals {done}/{total}"
+"stats.completion.bar.story" = "Story"
+"stats.completion.bar.shields" = "Lost Shields"
+"stats.completion.bar.gold" = "Gold medals"
+"stats.activities" = "Activities"
+"stats.activities.shields" = "Lost Shields {done}/{total}"
+"stats.activities.jumps" = "Stunt jumps {done}/{total}"
+"stats.activities.street_jobs" = "Street jobs {done}/{total}"
+"stats.activities.events" = "Random events {done}/{total}"
+
+# SETTINGS: a card for each settings page, under its name.
+"pause.settings.audio" = "Volume of radio, effects and voices"
+"pause.settings.display" = "Quality, resolution and brightness"
+"pause.settings.hud" = "Frame rate readout and HUD size"
+"pause.settings.controls" = "Aim assist, camera, sprint and prompts"
+"pause.settings.accessibility" = "Subtitles, colours, shake and contrast"
+
+# GAME.
+"pause.game.resume" = "Resume"
+"pause.game.restart" = "Restart Checkpoint"
+"pause.game.quit_mission" = "Quit Mission"
+"pause.game.save" = "Save Game"
+"pause.game.load" = "Load Game"
+"pause.game.replay" = "Replay Mission"
+"pause.game.replay.note" = "Missions you have passed"
+"pause.game.title" = "Quit to Title"
+
+# A save in the save and load lists.
+"save.summary" = "{who} · {time} · {percent}%"
+
+# Settings: the screen's title, its pages (the tabs) and each page's settings and choices.
+"settings.title" = "SETTINGS"
+"settings.tab.audio" = "AUDIO"
+"settings.tab.display" = "DISPLAY"
+"settings.tab.hud" = "HUD"
+"settings.tab.controls" = "CONTROLS"
+"settings.tab.accessibility" = "ACCESSIBILITY"
+"settings.percent" = "{percent}%"
+"settings.audio.master" = "Master volume"
+"settings.audio.music" = "Radio and music"
+"settings.audio.sfx" = "Sound effects"
+"settings.audio.dialogue" = "Dialogue"
+"settings.audio.station" = "Radio station"
+"settings.audio.station.own" = "The car's own"
+"settings.display.fullscreen" = "Full screen"
+"settings.display.quality" = "Graphics quality"
+"settings.quality.auto" = "Auto"
+"settings.quality.low" = "Low"
+"settings.quality.medium" = "Medium"
+"settings.quality.high" = "High"
+"settings.quality.ultra" = "Ultra"
+"settings.display.render_scale" = "Render scale"
+"settings.display.dynamic_res" = "Dynamic resolution"
+"settings.display.brightness" = "Brightness"
+"settings.display.vsync" = "V-sync"
+"settings.hud.fps" = "Frame rate readout"
+"settings.hud.size" = "HUD size"
+"settings.hud.safe_area" = "HUD safe area"
+"settings.controls.aim_assist" = "Aim assist"
+"settings.controls.aim_assist.off" = "Off"
+"settings.controls.camera_x" = "Camera speed X"
+"settings.controls.camera_y" = "Camera speed Y"
+"settings.controls.invert_y" = "Invert look"
+"settings.controls.sprint" = "Sprint"
+"settings.controls.sprint.hold" = "Hold"
+"settings.controls.sprint.toggle" = "Toggle"
+"settings.controls.vibration" = "Vibration"
+"settings.controls.prompts" = "Button prompts"
+"settings.controls.prompts.auto" = "Automatic"
+"settings.controls.prompts.keyboard" = "Keyboard"
+"settings.access.subtitles" = "Subtitles"
+"settings.access.subtitle_size" = "Subtitle size"
+"settings.access.colorblind" = "Colourblind blips"
+"settings.access.reduce_shake" = "Reduce camera shake"
+"settings.access.high_contrast" = "High-contrast HUD"
+"settings.access.wheel_slowmo" = "Wheel slow motion"
+"settings.access.recentre" = "Camera recentres"
+
+# About: its title, its pages (the tabs) and each page's rows; ~n~ is where a sentence runs on to the next row.
+"about.title" = "ABOUT"
+"about.tab.game" = "GAME"
+"about.tab.source" = "SOURCE"
+"about.tab.engine" = "ENGINE"
+"about.tab.made_by" = "MADE BY"
+"about.tab.credits" = "CREDITS"
+"about.game.what" = "~o~GRAND THEFT FREEWAY-BX~s~ — an original open-world crime caper in Paloma Bay."
+"about.game.crew" = "Three criminals, one city, one job on the freeway: Dez, Mack and Roxy."
+"about.game.successor" = "A spiritual successor to ~y~Grand Theft Auto V~s~. Not affiliated with its makers."
+"about.game.date" = "Initial date: 2026-10-17 (the planning session's first prompt, created 00:13 UTC)."
+"about.source.platforms" = "On PlayStation 3 and Xbox 360; later PlayStation 4, Xbox One, PC,~n~PlayStation 5 and Xbox Series X|S."
+"about.engine.source" = 'The ~b~Pavilion engine~s~ from the Shardfall repository:~n~{repo} at {commit}~n~("{title}", {date}), workspace version {version}.'
+"about.engine.stack" = "Rust 1.98.1 · wgpu 30 (WebGPU in the browser, Vulkan/DX12 native) · rapier3d 0.36"
+"about.engine.route" = "Route: START_HERE.md, then docs/MAKE_A_GAME.md, extended for this game (PLAN §6)."
+"about.made.sessions" = "Claude Code (container builds 2.1.302 and 2.1.310) in Anthropic-managed cloud~n~sessions from the Claude desktop app: Ubuntu 24.04.5 LTS, 4 vCPU, no GPU."
+"about.made.pictures" = "Pictures on Mesa lavapipe; browser checks in headless Chromium (SwiftShader WebGPU)."
+"about.made.played" = "Played on Windows (an NVIDIA RTX 3060 Ti) and in WebGPU browsers (Chrome, Edge)."
+"about.made.model" = "Anthropic Claude — the exact model is in the delivery report."
+"about.made.effort" = "Planning and building both ran at reasoning effort max."
+"about.credits.fonts" = "Fonts: Anton (The Anton Project Authors) and Barlow Semi Condensed~n~(The Barlow Project Authors), under the SIL Open Font License 1.1."
+"about.credits.motion" = "Motion: Quaternius' Universal Animation Library and Mesh2Motion (CC0 1.0);~n~100STYLE by Mason, Starke and Komura (CC BY 4.0); the CMU Graphics Lab~n~Motion Capture Database (mocap.cs.cmu.edu)."
+"about.credits.code" = "Everything else — the city, cars, people, props, sounds, voices, music — is code."
+
+# The attract mode (the game playing itself) and its touch-screen overlay.
+"attract.demo" = "DEMO · {caption}"
+"attract.gear.sound" = "Sound"
+"attract.gear.graphics" = "Graphics: {quality}"
+"attract.gear.close" = "Close"
+
+# The loading card on the way into play: the word before its tip.
+"card.loading.tag" = "TIP"
+
+# First-time tips, in the help box.
+"tip.wanted" = "The ~b~police~s~ are after you. Get out of the flashing search area and out of their sight to lose them; a respray at Paloma Customs helps."
+"tip.gun" = "Hold ~btn:l2~ to aim (it snaps to the nearest target) and ~btn:r2~ to fire. ~btn:east~ reloads, ~btn:r1~ takes cover."
+"tip.fists" = "~btn:east~ throws a punch; hold it for a heavy hook."
+"tip.ability" = "Your special ability is ready: click ~btn:l3~ and ~btn:r3~ together."
+"tip.swim" = "You're swimming: push ~btn:left_stick~ to swim, and climb out where the bank is low."
+
+# Free roam's notifications: the police give up, Paloma Customs' respray (the garage's name is the title), a new wanted level.
+"note.police_lost.title" = "Lost them"
+"note.police_lost.body" = "The police have given up the search."
+"note.respray.done" = "New paint, no questions. -${fee}"
+"note.respray.price" = "A respray is ${fee}."
+"note.wanted.title" = "WANTED {stars}"
+
+[notes]
+"boot.engine" = "On the boot splash, under the engine's name (Pavilion)."
+"title.press_any_button" = "The title screen: any button opens the main menu."
+"settings.tab.accessibility" = "A settings page's name: its tab, and its card's title on the pause menu (about 7 letters show)."
+"menu.hint.adjust" = "Beside the D-pad: changes a setting's value."
+"menu.hint.change" = "Beside ✕: turns a setting on or off, or picks its next choice."
+"pause.tab.brief" = "A tab: what to do now (the mission's objective, the latest texts)."
+"pause.tab.stats" = "A tab: the protagonists' stats and how much of the game is done."
+"pause.tab.game" = "A tab: resume, save, load or quit."
+"pause.map.waypoint" = "The waypoint's label on the map."
+"pause.map.hint.waypoint" = "Beside ✕ on the map: sets or clears a waypoint."
+"pause.map.hint.legend" = "Shows or hides the map's key to its symbols."
+"pause.map.show.all" = "Which blips the map shows; △ cycles all, missions, shops and places."
+"stats.completion" = "Under the percentage: how much of the game is done."
+"stats.completion.bar.shields" = "The Lost Shields: the game's collectibles, hidden around the city."
+"stats.activities.street_jobs" = "The street race, the hold-ups and vigilante work."
+"stats.activities.events" = "Random events met in the street."
+"pause.settings.audio" = "Under a settings page's name on the pause menu: what the page holds."
+"pause.game.restart" = "Back to the mission's last checkpoint."
+"pause.game.replay.note" = "Under Replay Mission: what it lists."
+"save.summary" = "{who}: the protagonist played; {time}: the game's clock (HH:MM); {percent}: how much is done."
+"settings.percent" = "A setting's value; {percent} is a whole number."
+"settings.audio.station" = "The station a car's radio comes on with; the stations' names follow."
+"settings.audio.station.own" = "The radio station choice: whatever each car's radio is tuned to."
+"settings.display.render_scale" = "How much of the screen's resolution the picture is drawn at."
+"settings.display.dynamic_res" = "The resolution drops when the frame rate does."
+"settings.hud.safe_area" = "How far the HUD keeps in from the screen's edges."
+"settings.controls.aim_assist.off" = "Aim assist's value when turned all the way down."
+"settings.controls.camera_x" = "How fast the camera turns left and right."
+"settings.controls.camera_y" = "How fast the camera looks up and down."
+"settings.controls.sprint" = "Its choices: hold the button to sprint, or press it to toggle sprinting."
+"settings.controls.prompts" = "Which buttons the prompts draw: the choices include two consoles' names."
+"settings.controls.prompts.auto" = "The prompts follow the last device used."
+"settings.access.colorblind" = "Map blips in colours that colour-blind players can tell apart."
+"settings.access.wheel_slowmo" = "Time slows while a wheel (weapons, the crew, the radio) is open."
+"settings.access.recentre" = "The camera swings back behind the player by itself."
+"about.game.what" = "The game's name in capitals: keep it."
+"about.game.successor" = "Grand Theft Auto V is another game's name: keep it."
+"about.game.date" = "When the game's first planning session began."
+"about.source.platforms" = "The original game's consoles: keep their names."
+"about.engine.source" = "{repo}: a web address; {commit}: a commit's id; {title}: its title, in quotes."
+"about.engine.stack" = "Software and their versions: keep them."
+"about.engine.route" = "File names: keep them."
+"about.made.sessions" = "Products, versions and specifications: keep their names."
+"about.made.effort" = "'max' is a setting's value: keep it."
+"about.credits.fonts" = "Fonts, their authors and the licence: keep their names."
+"about.credits.motion" = "Motion libraries, their authors and licences: keep their names."
+"attract.demo" = "The game playing itself: the corner caption under the logo; {caption} is the scene's."
+"attract.gear.sound" = "A touch-screen overlay's row: the sound on or off."
+"attract.gear.graphics" = "{quality}: the graphics quality (Low, High...)."
+"card.loading.tag" = "The short word before a tip on the loading card."
+"note.police_lost.title" = "A notification when the police give up the chase."
+"note.respray.done" = "From Paloma Customs (a garage) after a respray; {fee} is dollars paid."
+"note.respray.price" = "From Paloma Customs (a garage) when the player can't pay; {fee} is dollars."
+"note.wanted.title" = "{stars}: the wanted level, as stars (★★)."
+
+[max]
+"pause.tab.map" = 12
+"pause.tab.brief" = 12
+"pause.tab.stats" = 12
+"pause.tab.settings" = 12
+"pause.tab.game" = 12
+"settings.tab.audio" = 14
+"settings.tab.display" = 14
+"settings.tab.hud" = 14
+"settings.tab.controls" = 14
+"settings.tab.accessibility" = 14
+"about.tab.game" = 12
+"about.tab.source" = 12
+"about.tab.engine" = 12
+"about.tab.made_by" = 12
+"about.tab.credits" = 12
+"menu.hint.select" = 12
+"menu.hint.back" = 12
+"menu.hint.adjust" = 12
+"menu.hint.change" = 12
+"menu.hint.next" = 12
+"menu.hint.skip" = 12
+"menu.hint.open" = 12
+"menu.hint.resume" = 12
+"pause.map.hint.waypoint" = 12
+"pause.map.hint.legend" = 12
+"pause.map.hint.zoom" = 12
+"pause.map.show.all" = 18
+"pause.map.show.missions" = 18
+"pause.map.show.shops" = 18
+"pause.map.show.places" = 18
+"main.continue" = 24
+"main.new_game" = 24
+"main.free_roam" = 24
+"main.settings" = 24
+"main.about" = 24
+"main.quit" = 24
+"pause.game.resume" = 28
+"pause.game.restart" = 28
+"pause.game.quit_mission" = 28
+"pause.game.save" = 28
+"pause.game.load" = 28
+"pause.game.replay" = 28
+"pause.game.title" = 28
+"settings.audio.master" = 20
+"settings.audio.music" = 20
+"settings.audio.sfx" = 20
+"settings.audio.dialogue" = 20
+"settings.audio.station" = 20
+"settings.audio.station.own" = 16
+"settings.display.fullscreen" = 20
+"settings.display.quality" = 20
+"settings.quality.auto" = 16
+"settings.quality.low" = 16
+"settings.quality.medium" = 16
+"settings.quality.high" = 16
+"settings.quality.ultra" = 16
+"settings.display.render_scale" = 20
+"settings.display.dynamic_res" = 20
+"settings.display.brightness" = 20
+"settings.display.vsync" = 20
+"settings.hud.fps" = 20
+"settings.hud.size" = 20
+"settings.hud.safe_area" = 20
+"settings.controls.aim_assist" = 20
+"settings.controls.aim_assist.off" = 16
+"settings.controls.camera_x" = 20
+"settings.controls.camera_y" = 20
+"settings.controls.invert_y" = 20
+"settings.controls.sprint" = 20
+"settings.controls.sprint.hold" = 16
+"settings.controls.sprint.toggle" = 16
+"settings.controls.vibration" = 20
+"settings.controls.prompts" = 20
+"settings.controls.prompts.auto" = 16
+"settings.controls.prompts.keyboard" = 16
+"settings.access.subtitles" = 20
+"settings.access.subtitle_size" = 20
+"settings.access.colorblind" = 20
+"settings.access.reduce_shake" = 20
+"settings.access.high_contrast" = 20
+"settings.access.wheel_slowmo" = 20
+"settings.access.recentre" = 20
+"stats.completion" = 12
+"stats.completion.bar.story" = 16
+"stats.completion.bar.shields" = 16
+"stats.completion.bar.gold" = 16
+"stats.activities" = 12
+"attract.gear.sound" = 20
+"attract.gear.close" = 24
+"card.loading.tag" = 6

@@ -6,39 +6,45 @@ use pav_core::Color;
 use pav_core::present::{Blip, BlipIcon, Help, Hud, Minimap, Money, Prompt, Toast, Vitals, WeaponHud, Wheel, WheelSlot};
 use serde::{Deserialize, Serialize};
 
-/// The weapon wheel's eight slots (§5.6.4), clockwise from the top.
+use crate::lines::Text;
+use crate::tr;
+
+/// The weapon wheel's eight slots (§5.6.4), clockwise from the top: the line of its name (on the
+/// wheel and the HUD), its icon, and the line under the name.
 pub const WEAPONS: [(&str, &str, &str); 8] = [
-    ("Fists", "fists", "Unarmed"),
-    ("Pistol", "pistol", "Semi-automatic · 12 rounds"),
-    ("SMG", "smg", "Compact · fast fire"),
-    ("Shotgun", "shotgun", "Pump action · close range"),
-    ("Carbine", "rifle", "Assault rifle · 30 rounds"),
-    ("Marksman", "sniper", "Scoped rifle · long range"),
-    ("Grenades", "grenade", "Thrown · 4 carried"),
-    ("Phone", "phone", "Put the weapon away"),
+    ("hud.weapon.fists", "fists", "hud.weapon.fists.detail"),
+    ("hud.weapon.pistol", "pistol", "hud.weapon.pistol.detail"),
+    ("hud.weapon.smg", "smg", "hud.weapon.smg.detail"),
+    ("hud.weapon.shotgun", "shotgun", "hud.weapon.shotgun.detail"),
+    ("hud.weapon.carbine", "rifle", "hud.weapon.carbine.detail"),
+    ("hud.weapon.marksman", "sniper", "hud.weapon.marksman.detail"),
+    ("hud.weapon.grenades", "grenade", "hud.weapon.grenades.detail"),
+    ("hud.weapon.phone", "phone", "hud.weapon.phone.detail"),
 ];
 
 /// The bat in the fists' slot (once owned).
-pub const BAT_SLOT: (&str, &str, &str) = ("Bat", "fists", "Melee · knocks people down");
+pub const BAT_SLOT: (&str, &str, &str) = ("hud.weapon.bat", "fists", "hud.weapon.bat.detail");
 
-/// Wheel slot `i` as shown (`bat`: the bat owned, in the fists' slot).
+/// Wheel slot `i`: its name's line, icon and detail's line (`bat`: the bat owned, in the fists'
+/// slot).
 pub fn slot(i: usize, bat: bool) -> (&'static str, &'static str, &'static str) {
     if i == 0 && bat { BAT_SLOT } else { WEAPONS[i.min(WEAPONS.len() - 1)] }
 }
 
-/// A notification sliding in at the right.
+/// A notification sliding in at the right: its words kept as lines, shown in the language in
+/// use when drawn.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Note {
     pub id: u64,
     pub icon: String,
-    pub title: String,
-    pub body: String,
+    pub title: Text,
+    pub body: Text,
     pub age: f32,
 }
 
 impl Note {
     pub fn toast(&self) -> Toast {
-        Toast { id: self.id, icon: self.icon.clone(), title: self.title.clone(), body: self.body.clone(), age: self.age }
+        Toast { id: self.id, icon: self.icon.clone(), title: self.title.show(), body: self.body.show(), age: self.age }
     }
 }
 
@@ -75,20 +81,20 @@ impl WheelState {
             slots: (0..WEAPONS.len())
                 .map(|i| slot(i, bat))
                 .map(|(label, icon, detail)| WheelSlot {
-                    label: (*label).into(),
-                    icon: (*icon).into(),
-                    detail: Some((*detail).into()),
+                    label: tr!(label),
+                    icon: icon.into(),
+                    detail: Some(tr!(detail)),
                     enabled: true,
                 })
                 .collect(),
             focus: Some(focus),
-            center: format!("{name}\n{detail}"),
+            center: format!("{}\n{}", tr!(name), tr!(detail)),
         }
     }
 }
 
 /// What the HUD shows this tick.
-pub struct HudInput<'a> {
+pub struct HudInput {
     pub player: Vec2,
     pub heading: f32,
     pub camera_yaw: f32,
@@ -98,7 +104,8 @@ pub struct HudInput<'a> {
     pub bat: bool,
     /// The ability meter (0..1) and the protagonist's colour.
     pub ability: (f32, Color),
-    pub help: Option<(&'a str, f32)>,
+    /// The help box's words (in the player's language) and its age.
+    pub help: Option<(String, f32)>,
     pub map_blips: Vec<Blip>,
     /// The GPS route on the radar (map points from the player on).
     pub route: Vec<Vec2>,
@@ -126,13 +133,13 @@ pub fn hud(h: &HudInput) -> (Hud, Option<Help>, Vec<Prompt>) {
         money: Some(Money { amount: h.money.0, delta: h.money.1, delta_age: h.money.2 }),
         weapon: armed.then(|| {
             let (name, icon, _) = slot(h.weapon, h.bat);
-            WeaponHud { name: name.into(), icon: icon.into(), clip: h.ammo.map(|a| a.0), reserve: h.ammo.map(|a| a.1) }
+            WeaponHud { name: tr!(name), icon: icon.into(), clip: h.ammo.map(|a| a.0), reserve: h.ammo.map(|a| a.1) }
         }),
         crosshair: h.crosshair.clone(),
-        objective: Some("Explore Paloma Bay. Hold ~btn:l1~ for the weapon wheel.".into()),
+        objective: Some(tr!("hud.objective.explore_wheel")),
         ..Default::default()
     };
-    let help = h.help.map(|(text, age)| Help { text: text.into(), age });
+    let help = h.help.as_ref().map(|(text, age)| Help { text: text.clone(), age: *age });
     (hud, help, Vec::new())
 }
 
@@ -188,5 +195,18 @@ pub fn colorblind(ui: &mut pav_core::present::UiModel) {
     ui.markers.iter_mut().for_each(|m| m.color = safe(m.color));
     if let Some(ScreenBody::Map(m)) = ui.screen.as_mut().map(|s| &mut s.body) {
         m.blips.iter_mut().for_each(|b| b.color = safe(b.color));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_wheel_slots_have_their_lines() {
+        let b = crate::lines::book();
+        for (name, _, detail) in WEAPONS.iter().chain([&BAT_SLOT]) {
+            assert!(b.lines.contains_key(*name) && b.lines.contains_key(*detail), "{name} or {detail}");
+        }
     }
 }

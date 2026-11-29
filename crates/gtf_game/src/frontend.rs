@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::pad::{Nav, move_focus, pressed};
 use crate::settings::{PAGES as SETTINGS_PAGES, Settings};
+use crate::tr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -56,14 +57,29 @@ impl Page {
     }
 }
 
-/// The pause menu's tabs.
+/// The pause menu's tabs: their ids (`pause_tabs` gives what the tabs say).
 pub const PAUSE_TABS: [&str; 5] = ["MAP", "BRIEF", "STATS", "SETTINGS", "GAME"];
+
+/// The pause menu's tabs as the player reads them, in tab order (`PAUSE_TABS`).
+pub fn pause_tabs() -> Vec<String> {
+    vec![tr!("pause.tab.map"), tr!("pause.tab.brief"), tr!("pause.tab.stats"), tr!("pause.tab.settings"), tr!("pause.tab.game")]
+}
 
 /// Seconds without input on an idle page before the attract loop starts (§5.8).
 pub const IDLE_SECONDS: f32 = 10.0;
 
 /// The pause map's blip filters (△ cycles them).
 pub const MAP_FILTERS: [&str; 4] = ["ALL", "MISSIONS", "SHOPS", "PLACES"];
+
+/// The map's △ hint for filter `f`: what it shows now.
+fn map_filter_hint(f: usize) -> String {
+    match f % MAP_FILTERS.len() {
+        1 => tr!("pause.map.show.missions"),
+        2 => tr!("pause.map.show.shops"),
+        3 => tr!("pause.map.show.places"),
+        _ => tr!("pause.map.show.all"),
+    }
+}
 
 /// Whether the map filter `f` shows a blip of this kind (the waypoint always shows).
 pub fn map_shows(f: usize, icon: BlipIcon) -> bool {
@@ -171,23 +187,25 @@ pub struct Ctx<'a> {
     pub game: GameMenu,
     /// The pause map's blips while it is open (its cursor snaps to them).
     pub blips: Vec<Blip>,
+    /// A 52in1 round: the hub runs the session, so no pause menu (its map, saves and quitting).
+    pub round: bool,
 }
 
 /// What the pause menu's Game tab offers: Restart Checkpoint and Quit Mission on a mission, Save
-/// Game at a safehouse (else why not).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// Game at a safehouse (else why not, in the player's language).
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct GameMenu {
     pub on_mission: bool,
     pub checkpoint: bool,
-    pub save: Option<&'static str>,
+    pub save: Option<String>,
 }
 
-fn item(id: &str, label: &str, enabled: bool, note: Option<&str>) -> MenuItem {
-    MenuItem { id: id.into(), label: label.into(), value: ItemValue::Button, enabled, note: note.map(String::from) }
+fn item(id: &str, label: String, enabled: bool, note: Option<String>) -> MenuItem {
+    MenuItem { id: id.into(), label, value: ItemValue::Button, enabled, note }
 }
 
-fn hint(button: PadButton, label: &str) -> Prompt {
-    Prompt { button, label: label.into(), hold: None }
+fn hint(button: PadButton, label: String) -> Prompt {
+    Prompt { button, label, hold: None }
 }
 
 impl Front {
@@ -208,49 +226,50 @@ impl Front {
 
     pub fn main_items(&self, has_save: bool, web: bool) -> Vec<MenuItem> {
         let mut items = vec![
-            item("continue", "Continue", has_save, (!has_save).then_some("No saved game yet")),
-            item("new_game", "New Game", true, None),
-            item("free_roam", "Free Roam", true, None),
-            item("settings", "Settings", true, None),
-            item("about", "About", true, None),
+            item("continue", tr!("main.continue"), has_save, (!has_save).then(|| tr!("main.continue.none"))),
+            item("new_game", tr!("main.new_game"), true, None),
+            item("free_roam", tr!("main.free_roam"), true, None),
+            item("settings", tr!("main.settings"), true, None),
+            item("about", tr!("main.about"), true, None),
         ];
         if !web {
-            items.push(item("quit", "Quit", true, None));
+            items.push(item("quit", tr!("main.quit"), true, None));
         }
         items
     }
 
-    fn game_items(g: GameMenu) -> Vec<MenuItem> {
-        let mut v = vec![item("resume", "Resume", true, None)];
+    fn game_items(g: &GameMenu) -> Vec<MenuItem> {
+        let mut v = vec![item("resume", tr!("pause.game.resume"), true, None)];
         if g.on_mission {
-            v.push(item("restart", "Restart Checkpoint", g.checkpoint, None));
-            v.push(item("quit_mission", "Quit Mission", true, None));
+            v.push(item("restart", tr!("pause.game.restart"), g.checkpoint, None));
+            v.push(item("quit_mission", tr!("pause.game.quit_mission"), true, None));
         }
         v.extend([
-            item("save", "Save Game", g.save.is_none(), g.save),
-            item("load", "Load Game", !g.on_mission, None),
-            item("replay", "Replay Mission", !g.on_mission, Some("Missions you have passed")),
-            item("title", "Quit to Title", true, None),
+            item("save", tr!("pause.game.save"), g.save.is_none(), g.save.clone()),
+            item("load", tr!("pause.game.load"), !g.on_mission, None),
+            item("replay", tr!("pause.game.replay"), !g.on_mission, Some(tr!("pause.game.replay.note"))),
+            item("title", tr!("pause.game.title"), true, None),
         ]);
         v
     }
 
     fn settings_cards() -> Vec<Card> {
         let blurb = [
-            "Volume of radio, effects and voices",
-            "Quality, resolution and brightness",
-            "Frame rate readout and HUD size",
-            "Aim assist, camera, sprint and prompts",
-            "Subtitles, colours, shake and contrast",
+            tr!("pause.settings.audio"),
+            tr!("pause.settings.display"),
+            tr!("pause.settings.hud"),
+            tr!("pause.settings.controls"),
+            tr!("pause.settings.accessibility"),
         ];
         SETTINGS_PAGES
             .iter()
+            .zip(crate::settings::page_names())
             .zip(blurb)
-            .map(|(name, line)| Card {
-                id: name.to_ascii_lowercase(),
-                title: (*name).into(),
+            .map(|((key, name), line)| Card {
+                id: key.to_ascii_lowercase(),
+                title: name,
                 subtitle: None,
-                lines: vec![line.into()],
+                lines: vec![line],
                 bars: Vec::new(),
                 accent: pav_core::Color::hex("#ff7a3d"),
                 icon: Some("settings".into()),
@@ -399,6 +418,7 @@ impl Front {
             }
             // (The loop and the cards are the game's: `attract.rs`, `cards.rs`.)
             Page::Attract | Page::Loading => {}
+            Page::Play if ctx.round => {}
             Page::Play => {
                 if pressed(input, pad::START) {
                     self.go(Page::Pause, now);
@@ -467,7 +487,7 @@ impl Front {
                         }
                     }
                     4 => {
-                        let items = Self::game_items(ctx.game);
+                        let items = Self::game_items(&ctx.game);
                         self.pause = move_focus(self.pause, items.len(), dy, |i| items[i].enabled);
                         if accept && items[self.pause.min(items.len() - 1)].enabled {
                             match items[self.pause.min(items.len() - 1)].id.as_str() {
@@ -540,7 +560,7 @@ impl Front {
                     }
                 }
                 4 => {
-                    if let Some(i) = find(&Self::game_items(ctx.game)) {
+                    if let Some(i) = find(&Self::game_items(&ctx.game)) {
                         self.pause = i;
                     }
                 }
@@ -565,60 +585,63 @@ impl Front {
         brief: TextCard,
         game: GameMenu,
     ) -> Option<Screen> {
-        let s = |id: &str, title: &str, body: ScreenBody, backdrop: Backdrop, hints: Vec<Prompt>| Screen {
+        let s = |id: &str, title: String, body: ScreenBody, backdrop: Backdrop, hints: Vec<Prompt>| Screen {
             id: id.into(),
-            title: title.into(),
+            title,
             tabs: Vec::new(),
             tab: 0,
             hints,
             body,
             backdrop,
         };
-        let select_back = || vec![hint(PadButton::South, "Select"), hint(PadButton::East, "Back")];
+        let select_back = || vec![hint(PadButton::South, tr!("menu.hint.select")), hint(PadButton::East, tr!("menu.hint.back"))];
+        // (The logo is the game's name and the caption the city's: names, as they are.)
+        let logo = || "GRAND THEFT FREEWAY".to_string();
+        let city = || Some("PALOMA BAY · BX".to_string());
         Some(match self.page {
             Page::Play | Page::Gallery | Page::Attract | Page::Loading => return None,
             Page::Boot => {
                 let (title, caption) =
-                    if self.since < 1.3 { ("PAVILION", "ENGINE") } else { ("GRAND THEFT FREEWAY", "PALOMA BAY · BX") };
-                let card = TitleCard { prompt: None, menu: None, caption: Some(caption.into()), small_logo: false };
+                    if self.since < 1.3 { ("PAVILION".to_string(), Some(tr!("boot.engine"))) } else { (logo(), city()) };
+                let card = TitleCard { prompt: None, menu: None, caption, small_logo: false };
                 s("boot", title, ScreenBody::Title(card), Backdrop::Solid, Vec::new())
             }
             Page::Title => {
-                let card = TitleCard {
-                    prompt: Some("PRESS ANY BUTTON".into()),
-                    menu: None,
-                    caption: Some("PALOMA BAY · BX".into()),
-                    small_logo: false,
-                };
-                s("title", "GRAND THEFT FREEWAY", ScreenBody::Title(card), Backdrop::Clear, Vec::new())
+                let card =
+                    TitleCard { prompt: Some(tr!("title.press_any_button")), menu: None, caption: city(), small_logo: false };
+                s("title", logo(), ScreenBody::Title(card), Backdrop::Clear, Vec::new())
             }
             Page::Main => {
                 let menu = MenuList { items: self.main_items(has_save, web), focus: self.main };
                 // (The kit's title layout with a menu: the logo smaller, the list under it.)
-                let card =
-                    TitleCard { prompt: None, menu: Some(menu), caption: Some("PALOMA BAY · BX".into()), small_logo: false };
-                s("main", "GRAND THEFT FREEWAY", ScreenBody::Title(card), Backdrop::Clear, select_back())
+                let card = TitleCard { prompt: None, menu: Some(menu), caption: city(), small_logo: false };
+                s("main", logo(), ScreenBody::Title(card), Backdrop::Clear, select_back())
             }
             Page::Settings => {
                 let menu = MenuList { items: settings.items(self.settings_tab, web), focus: self.settings };
                 let mut screen = s(
                     &format!("settings/{}", SETTINGS_PAGES[self.settings_tab].to_ascii_lowercase()),
-                    "SETTINGS",
+                    tr!("settings.title"),
                     ScreenBody::Menu(menu),
                     Backdrop::Dim,
-                    vec![hint(PadButton::Left, "Adjust"), hint(PadButton::South, "Change"), hint(PadButton::East, "Back")],
+                    vec![
+                        hint(PadButton::Left, tr!("menu.hint.adjust")),
+                        hint(PadButton::South, tr!("menu.hint.change")),
+                        hint(PadButton::East, tr!("menu.hint.back")),
+                    ],
                 );
-                screen.tabs = SETTINGS_PAGES.iter().map(|t| t.to_string()).collect();
+                screen.tabs = crate::settings::page_names();
                 screen.tab = self.settings_tab;
                 screen
             }
             Page::About => {
-                let (heading, lines) = crate::about::page(self.about);
-                let id = format!("about/{}", heading.to_ascii_lowercase().replace(' ', "_"));
-                let hints = vec![hint(PadButton::South, "Next"), hint(PadButton::East, "Back")];
-                let mut screen = s(&id, "ABOUT", ScreenBody::Text(TextCard { heading, lines }), Backdrop::Dim, hints);
-                screen.tabs = crate::about::PAGES.iter().map(|t| t.to_string()).collect();
-                screen.tab = self.about % crate::about::PAGES.len();
+                let i = self.about % crate::about::PAGES.len();
+                let (heading, lines) = crate::about::page(i);
+                let id = format!("about/{}", crate::about::PAGES[i].to_ascii_lowercase().replace(' ', "_"));
+                let hints = vec![hint(PadButton::South, tr!("menu.hint.next")), hint(PadButton::East, tr!("menu.hint.back"))];
+                let mut screen = s(&id, tr!("about.title"), ScreenBody::Text(TextCard { heading, lines }), Backdrop::Dim, hints);
+                screen.tabs = crate::about::tabs();
+                screen.tab = i;
                 screen
             }
             Page::Pause => {
@@ -637,7 +660,7 @@ impl Front {
                                     pos: w,
                                     icon: BlipIcon::Waypoint,
                                     color: pav_core::Color::hex("#ff3e8a"),
-                                    label: Some("Waypoint".into()),
+                                    label: Some(tr!("pause.map.waypoint")),
                                     clamp: true,
                                     height: 0,
                                     pulse: false,
@@ -656,29 +679,34 @@ impl Front {
                         }),
                         Backdrop::Solid,
                         vec![
-                            hint(PadButton::South, "Waypoint"),
-                            hint(PadButton::West, "Legend"),
-                            hint(PadButton::North, &format!("Show: {}", MAP_FILTERS[self.map_filter % MAP_FILTERS.len()])),
-                            hint(PadButton::R2, "Zoom"),
-                            hint(PadButton::East, "Back"),
+                            hint(PadButton::South, tr!("pause.map.hint.waypoint")),
+                            hint(PadButton::West, tr!("pause.map.hint.legend")),
+                            hint(PadButton::North, map_filter_hint(self.map_filter)),
+                            hint(PadButton::R2, tr!("pause.map.hint.zoom")),
+                            hint(PadButton::East, tr!("menu.hint.back")),
                         ],
                     ),
-                    1 => (ScreenBody::Text(brief), Backdrop::Dim, vec![hint(PadButton::East, "Resume")]),
-                    2 => (ScreenBody::Cards(stats), Backdrop::Dim, vec![hint(PadButton::East, "Resume")]),
+                    1 => (ScreenBody::Text(brief), Backdrop::Dim, vec![hint(PadButton::East, tr!("menu.hint.resume"))]),
+                    2 => (ScreenBody::Cards(stats), Backdrop::Dim, vec![hint(PadButton::East, tr!("menu.hint.resume"))]),
                     3 => (
                         ScreenBody::Cards(CardRow { cards: Self::settings_cards(), focus: self.pause }),
                         Backdrop::Dim,
-                        vec![hint(PadButton::South, "Open"), hint(PadButton::East, "Resume")],
+                        vec![hint(PadButton::South, tr!("menu.hint.open")), hint(PadButton::East, tr!("menu.hint.resume"))],
                     ),
                     _ => (
-                        ScreenBody::Menu(MenuList { items: Self::game_items(game), focus: self.pause }),
+                        ScreenBody::Menu(MenuList { items: Self::game_items(&game), focus: self.pause }),
                         Backdrop::Dim,
-                        vec![hint(PadButton::South, "Select"), hint(PadButton::East, "Resume")],
+                        vec![hint(PadButton::South, tr!("menu.hint.select")), hint(PadButton::East, tr!("menu.hint.resume"))],
                     ),
                 };
-                let mut screen =
-                    s(&format!("pause/{}", PAUSE_TABS[self.pause_tab].to_ascii_lowercase()), "PAUSED", body, backdrop, hints);
-                screen.tabs = PAUSE_TABS.iter().map(|t| t.to_string()).collect();
+                let mut screen = s(
+                    &format!("pause/{}", PAUSE_TABS[self.pause_tab].to_ascii_lowercase()),
+                    tr!("pause.title"),
+                    body,
+                    backdrop,
+                    hints,
+                );
+                screen.tabs = pause_tabs();
                 screen.tab = self.pause_tab;
                 screen
             }

@@ -1,5 +1,5 @@
 //! The UI a hook game publishes reaches the tools: `ui` returns it as JSON, `capture hud=true`
-//! and `filmstrip hud=true` draw it (pav_ui, offscreen) over the picture.
+//! and `filmstrip hud=true` draw it (pav_kit, offscreen) over the picture.
 
 use anyhow::{Result, anyhow};
 use pav_core::Sim;
@@ -18,7 +18,7 @@ impl Game for HudGame {
     const KEY: &'static str = "ui_hud_test";
 
     fn present(&self, sim: &Sim) -> Option<PlayFrame> {
-        let mut ui = pav_ui::demo::hud();
+        let mut ui = pav_kit::demo::hud();
         ui.time = sim.time() as f32;
         Some(PlayFrame { ui, ..Default::default() })
     }

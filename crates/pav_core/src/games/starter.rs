@@ -13,7 +13,7 @@ use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use super::{Game, GameBox, Outcome};
+use super::{Game, GameBox, Outcome, RoundScene, RoundView};
 use crate::color::Color;
 use crate::entity::{Behavior, EntityId, Spawn};
 use crate::frame::SimEvent;
@@ -66,14 +66,36 @@ pub struct Starter {
     pub grace: f32,
     pub time: f32,
     pub outcome: Outcome,
+    /// An AI Hub round (`starter/round/<mode>/<seat>`, `starter/moment/<id>`): the moment
+    /// played, if one is, and the shards it asks for.
+    #[serde(default)]
+    pub round: Option<Moment>,
     /// The walkable grid. It follows from the level alone, so it isn't saved: rebuilt when
     /// missing (after a snapshot load).
     #[serde(skip)]
     nav: Option<Arc<NavGrid>>,
 }
 
-/// Builds the level, places the shards on its `shard` markers and starts the game.
-pub fn build(sim: &mut Sim, _rest: Option<&str>) -> Result<()> {
+/// A round's play: `None` for parallel and ghost (collect all you can), or a moment's goal.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct Moment {
+    /// In a round at all (the hub's scoreboard and ghosts).
+    pub on: bool,
+    /// A moment's id, and the shards it asks for (the level's lives, as in a game).
+    pub id: Option<String>,
+    pub goal: usize,
+}
+
+/// The moments the starter plays in an AI Hub round: id, verb, seconds and goal, as the
+/// page's `hub:moment` tags give them.
+pub const MOMENTS: &[(&str, &str, u32, &str)] = &[
+    ("three", "collect", 20, "Grab three shards before time runs out"),
+    ("five", "collect", 30, "Grab five shards, dodging the slimes"),
+];
+
+/// Builds the level, places the shards on its `shard` markers and starts the game. A round
+/// scene (`RoundScene`) starts the same level as a round.
+pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
     let def = RoomDef::parse(&super::level_text(Starter::KEY, LEVEL)).map_err(|e| anyhow!("starter.toml: {e}"))?;
     let rules: Rules = toml::Value::Table(def.game.clone()).try_into().map_err(|e| anyhow!("starter.toml [game]: {e}"))?;
     crate::scenes::build_standalone_room(sim, Starter::KEY, def);
@@ -100,8 +122,22 @@ pub fn build(sim: &mut Sim, _rest: Option<&str>) -> Result<()> {
         rules,
         time: 0.0,
         outcome: Outcome::Playing,
+        round: None,
         nav: None,
     };
+    let mut game = game;
+    match rest.and_then(RoundScene::parse) {
+        Some(RoundScene::Round { .. }) => game.round = Some(Moment { on: true, id: None, goal: 0 }),
+        Some(RoundScene::Moment { id }) => {
+            let goal = match id.as_str() {
+                "three" => 3,
+                "five" => 5,
+                other => return Err(anyhow!("no starter moment '{other}' (moments: three, five)")),
+            };
+            game.round = Some(Moment { on: true, id: Some(id), goal: goal.min(game.total) });
+        }
+        None => {}
+    }
     sim.state.play = Some(GameBox::new(game));
     Ok(())
 }
@@ -166,7 +202,8 @@ impl Game for Starter {
             let left = self.shards.len();
             sim.say(if left == 1 { "1 shard to go".to_string() } else { format!("{left} shards to go") });
         }
-        if self.shards.is_empty() {
+        let goal = self.round.as_ref().map_or(0, |r| r.goal);
+        if self.shards.is_empty() || (goal > 0 && self.total - self.shards.len() >= goal) {
             self.outcome = Outcome::Won;
             sim.say(format!("All shards in {:.1} s!", self.time));
             return;
@@ -204,6 +241,10 @@ impl Game for Starter {
         lines
     }
 
+    fn prompts(&self, _sim: &Sim) -> Vec<(&'static str, String)> {
+        vec![("move", "Collect the shards, keep clear of the slimes".to_string())]
+    }
+
     fn status(&self, sim: &Sim) -> serde_json::Value {
         let xz = |id: EntityId| sim.feet(id).map(|f| [round(f.x), round(f.z)]);
         json!({
@@ -221,6 +262,33 @@ impl Game for Starter {
 
     fn outcome(&self) -> Outcome {
         self.outcome
+    }
+
+    /// In a round: the shards collected (a full sweep adds a bonus for its speed), the shards,
+    /// lives and time as stats, the hero as everyone's ghost, and a moment's outcome.
+    fn round(&self, sim: &Sim) -> Option<RoundView> {
+        let r = self.round.as_ref().filter(|r| r.on)?;
+        let got = self.total - self.shards.len();
+        let bonus = if self.outcome == Outcome::Won && self.shards.is_empty() { 100.0 / self.time.max(1.0) as f64 } else { 0.0 };
+        let hero = sim.state.player;
+        Some(RoundView {
+            score: got as f64 + bonus,
+            label: if got == 1 { "1 shard".into() } else { format!("{got} shards") },
+            stats: vec![
+                ("Shards".into(), got as f64),
+                ("Lives".into(), self.lives as f64),
+                ("Seconds".into(), self.time.round() as f64),
+            ],
+            place: 0,
+            ghost: hero.map(|id| ("hero".to_string(), id)),
+            looks: hero.map(|id| ("hero".to_string(), id)).into_iter().collect(),
+            outcome: match (&r.id, self.outcome) {
+                (Some(_), Outcome::Won) => Some(true),
+                (Some(_), Outcome::Lost) => Some(false),
+                _ => None,
+            },
+            holds: false,
+        })
     }
 
     /// Takes the shortest walk to a shard that keeps clear of slimes (cells near them count

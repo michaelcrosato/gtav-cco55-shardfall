@@ -29,9 +29,9 @@ pub struct PlayShell {
     started: bool,
     /// The pointer is held for mouse look.
     pub grabbed: bool,
-    /// A mouse button went down since the last frame: browsers lock the pointer only for a page
-    /// the player just clicked.
-    pub clicked: bool,
+    /// The game wanted mouse look last frame: in a browser the pointer is asked for inside the
+    /// click itself (`App::window_event`).
+    pub wants_look: bool,
     /// Smoothed frame rate and frame time for the readout.
     pub fps: f32,
     pub frame_ms: f32,
@@ -40,7 +40,7 @@ pub struct PlayShell {
     /// The element the pointer was over last frame.
     hovered: Option<String>,
     /// The 10-foot UI kit drawing the game's `UiModel`.
-    pub ui: pav_ui::Ui,
+    pub ui: pav_kit::Ui,
 }
 
 impl Default for PlayShell {
@@ -55,12 +55,12 @@ impl Default for PlayShell {
             display_serial: 0,
             started: false,
             grabbed: false,
-            clicked: false,
+            wants_look: false,
             fps: 60.0,
             frame_ms: 16.7,
             master: -1.0,
             hovered: None,
-            ui: pav_ui::Ui::new(),
+            ui: pav_kit::Ui::new(),
         }
     }
 }
@@ -98,7 +98,7 @@ impl PlayShell {
 
     /// The pointer over the game's UI: focus what it hovers (when that changes), accept what it
     /// clicks, open the settings from the touch gear.
-    pub fn pointer(&mut self, r: &pav_ui::UiResponse) {
+    pub fn pointer(&mut self, r: &pav_kit::UiResponse) {
         if r.hovered != self.hovered {
             if let Some(id) = &r.hovered {
                 self.pending.push(format!("ui.focus {id}"));

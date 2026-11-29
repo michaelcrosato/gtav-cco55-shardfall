@@ -57,6 +57,15 @@ fn the_phone_comes_up_and_its_tiles_open() {
     tap(&mut s, pad::UP);
     tap(&mut s, pad::EAST);
     assert!(!game(&s).phone.open);
+    // Contacts: the other two crooks and the people with jobs, never the one holding the phone
+    // (Dez's own missions name her as their contact).
+    tap(&mut s, pad::UP);
+    tap(&mut s, pad::SOUTH);
+    assert_eq!(game(&s).phone.app, "contacts");
+    let rows: Vec<String> = s.present().unwrap().ui.phone.unwrap().rows.into_iter().map(|r| r.title).collect();
+    assert_eq!(game(&s).crew.current, 0, "Dez plays");
+    assert!(rows.iter().any(|r| r.starts_with("Mack")) && rows.iter().any(|r| r.starts_with("Roxy")), "{rows:?}");
+    assert!(!rows.iter().any(|r| r.to_lowercase().starts_with("dez")), "{rows:?}");
 }
 
 #[test]

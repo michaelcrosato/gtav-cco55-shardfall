@@ -151,8 +151,12 @@ pub(super) fn tick(
     s.gear = gear;
     s.rpm = rpm;
     s.speed = v_fwd;
-    // A parked car that has gone to sleep stays asleep until something touches it.
-    if asleep && vi.is_none() {
+    // A parked car that has gone to sleep stays asleep until something touches it. So does one
+    // on its wheels whose driver sits idle (impulses on a sleeping body only pile up and kick it
+    // when it wakes); one on its side or roof, or in water, runs on, to right itself or float.
+    let idle = vi.is_none_or(|vi| !(vi.throttle > 0.0 || vi.brake > 0.0 || vi.steer != 0.0 || vi.handbrake));
+    let upright = (*b.rotation() * Vec3::Y).y > 0.85 && !s.righting && water.is_none();
+    if asleep && (vi.is_none() || (idle && upright)) {
         s.slip = 0.0;
         return;
     }
@@ -263,7 +267,7 @@ pub(super) fn tick(
     let aero = -lin * (lin.length() * v.def.drag) - up * (v.def.downforce * v_fwd * v_fwd);
 
     let Some(b) = ph.bodies.get_mut(body) else { return };
-    if vi.is_some_and(|vi| vi.throttle > 0.0 || vi.brake > 0.0 || vi.steer != 0.0 || vi.handbrake) {
+    if !idle {
         b.wake_up(true);
     }
     for (j, p) in kicks {
