@@ -51,6 +51,19 @@ pub(crate) fn build(def: &DistrictDef, grid: &Grid, terrain: &Terrain, out: &mut
         let back = [at(hl, -hw, 0.0), at(hl, hw, 0.0), at(hl, hw, j.height), at(hl, -hw, j.height)];
         let nb = Vec3::new(fwd.x, 0.0, fwd.y);
         buf.quad(back, [nb; 4], [side; 4], nb);
+        // Nobody walks on a ramp (a car flat out at its lip would meet them): its footprint and
+        // a metre round it are off the walk map.
+        let (lo, hi) = [at(-hl, -hw, 0.0), at(-hl, hw, 0.0), at(hl, -hw, 0.0), at(hl, hw, 0.0)]
+            .iter()
+            .fold((Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)), |(lo, hi), p| {
+                (lo.min(Vec2::new(p.x, p.z)), hi.max(Vec2::new(p.x, p.z)))
+            });
+        out.marks.push(crate::parts::MarkRect {
+            min: lo - Vec2::ONE,
+            max: hi + Vec2::ONE,
+            mark: crate::parts::Mark::Blocked,
+            y: y0,
+        });
     }
     patches(bufs, out);
     for p in &def.prop {
