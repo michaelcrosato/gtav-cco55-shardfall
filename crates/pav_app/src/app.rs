@@ -2190,11 +2190,12 @@ impl App {
                 }
             }
             let want = play.app.mouse_look && !self.menu_open && game_input;
-            // A browser locks the pointer only for a page the player just clicked (asking without
-            // a click fails, and crashes headless Chromium), and unlocks it on Esc without telling
-            // the page: the web asks on each click while the game wants mouse look.
-            let clicked = std::mem::take(&mut self.play.clicked);
-            let ask = if cfg!(target_arch = "wasm32") { clicked } else { !self.play.grabbed };
+            // A browser locks the pointer only inside a click's own event (asking later fails once
+            // the click's activation has run out, and asking without one crashes headless
+            // Chromium), and unlocks it on Esc without telling the page: the web asks in each
+            // click while the game wants mouse look (`window_event`), not here.
+            self.play.wants_look = want;
+            let ask = !cfg!(target_arch = "wasm32") && !self.play.grabbed;
             let w = &gfx.window;
             if want && ask {
                 let ok = w.set_cursor_grab(CursorGrabMode::Locked).or_else(|_| w.set_cursor_grab(CursorGrabMode::Confined));
@@ -2937,8 +2938,16 @@ impl ApplicationHandler for App {
                     }
                     return;
                 }
-                if state == ElementState::Pressed {
-                    self.play.clicked = true;
+                // In the browser the pointer is asked for here, inside the click: a frame later can
+                // be too late (a software GPU takes seconds a frame).
+                #[cfg(target_arch = "wasm32")]
+                if state == ElementState::Pressed
+                    && self.play.wants_look
+                    && let Some(gfx) = self.gfx.as_ref()
+                    && gfx.window.set_cursor_grab(CursorGrabMode::Locked).is_ok()
+                {
+                    gfx.window.set_cursor_visible(false);
+                    self.play.grabbed = true;
                 }
                 if state == ElementState::Pressed && button == MouseButton::Left && !consumed {
                     self.latency.press();
