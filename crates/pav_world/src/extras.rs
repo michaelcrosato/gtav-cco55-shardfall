@@ -84,6 +84,7 @@ pub(crate) fn build(def: &DistrictDef, grid: &Grid, terrain: &Terrain, out: &mut
             color: Color::try_hex(&s.color).unwrap_or(Color::hex("#f4f1ea")),
             mode: LabelMode::Billboard,
             facing: Default::default(),
+            lean: 0.0,
         });
     }
 }

@@ -4,7 +4,7 @@ The current state, kept to one page because every session reads it (Claude Code 
 `CLAUDE.md`). The full journal (what was built, how it works, every decision) is
 `docs/HISTORY.md`, newest first: search it when you need the background on something.
 
-## Where things stand (2026-10-16)
+## Where things stand (2026-11-17)
 - All engine milestones (M1–M10) and Shardfall milestones (G1–G6) are done. Shardfall is the
   hack-and-slash showcase built on the engine (`docs/GAME.md`); the pavilion is the engine's
   tech demo (`docs/DESIGN.md`).
@@ -21,33 +21,37 @@ The current state, kept to one page because every session reads it (Claude Code 
   `docs/MAKE_A_GAME.md`, and copies the starter game (`load scene=starter`): the game hook
   `pav_core::games` (rules, HUD text, status, a bot), its level a room file, `play bot=true
   seeds=10`. `START_HERE.md` routes and prompts; `scripts/check-handoff.sh` checks the archive.
-- **On show in the world demo:** the Workshop wing's Library Hall, Limits, Catalogue and Store
-  Showcase, and the animation wing's Clip Browser (every clip on the puppet and the five figures).
-  The figures ship in every build (`props::store::SHIPPED`).
-- Builds: the Windows `.exe` (cross-compiled here, played by the user) and the browser build on
-  Vercel (https://shardfall-eight.vercel.app). Pavilion Lite (`pavilion-lite/`) is frozen.
+- **Controller first** (2026-11-17): one controls table (`pav_ui::controls`), drawn prompts that
+  follow the device (PlayStation or Xbox glyphs, keys), D-pad menus (`padnav`), any pad, a TV's
+  scale, the DualSense's extras (motion, speaker) in 52in1, touch, a car's automatic gears;
+  `ui`, `pad_check.py`, `touch_check.py` and `hub_live.mjs` (52in1's own hub) check it.
+- **The game opens in the Pavilion** (2026-11-13): Shardfall (through a rift) and the engine's
+  tools are stations on the plaza (`pav_core::plaza`); the pause menu leads back there.
+- **On 52in1** (v10 on the wall 2026-11-19, `docs/AI_HUB.md`): one page plays every online mode
+  (parallel, ghost, shared-world co-op and versus, four moments), couch co-op on one screen, the
+  player's 52in1 settings, any language; `scripts/hub_check.py` plays the hub's harness headless.
+- Builds (2026-11-02): one-file builds sent in chat, no hosted site (`CLAUDE.md`); Lite is frozen.
 
 ## Next
 - **Gameplay and content:** add data (themes, levels, families, affixes, uniques, tree clusters,
   characters) and check it with the tools (`levelmap`, `see`, `campaign`, `turntable`,
   `animsheet`).
-- **On hold (the user's call, 2026-10-17): co-op** (`docs/COOP_PLAN.md`), up to four players
-  roaming one world. Planned in stages C0-C6 and kept for later; don't start it until the user
-  says.
+- **On hold (the user's call, 2026-10-17): roaming co-op** (`docs/COOP_PLAN.md`, stages C0-C6),
+  between the user's own builds. The hub's shared-world rounds (2026-11-09) are built; don't
+  start the plan until the user says.
 - **Test games** (`docs/FEEDBACK.md`): fresh agents build a classic's vertical slice on the
   engine from `START_HERE.md`'s "Make a game" prompt; each goes to `michaelcrosato/ai-hub` as
   one HTML file. One so far (Capital Strike, before the hook).
-- **Waiting on the user:** S3b's rigid-or-skinned verdict
-  (https://claude.ai/artifact/VjP2RUbwaSJ3ggXkrJJnQs); S4's and S5's other halves run as
-  sessions in my-3dge and riftlight from `docs/handoffs/` when the user starts them.
+- **Waiting on the user:** S3b's rigid-or-skinned verdict (the review page opens again and
+  holds no verdicts yet, 2026-10-21: https://claude.ai/artifact/VjP2RUbwaSJ3ggXkrJJnQs); S4's
+  and S5's other halves run as sessions in my-3dge and riftlight from `docs/handoffs/` (not
+  started: my-3dge still pins Shardfall at `fa2dab6`).
 - **Armed, not run** (`docs/AGENT_ASSET_STORE.md` §13): S6 phase-out at each change of the
   benchmark agent, and the triggers listed there, each with a small plan when it fires.
 
 ## Open issues
-- The HUD, inventory, passive tree and touch controls (egui in `pav_app`) are invisible to the
-  tools and headless captures (doctrine 2, 3); game actions are reachable through `game_cmd`.
-- The `campaign` bot stalls on level 4, the Rift Gates (seed 1: the boss's seal stays shut).
-- Copies of one asset patched to different materials under one key draw the same material.
+- Balance: the `campaign` bot clears levels 1-12 on seeds 1-3 (63-114 game minutes, 2026-10-19),
+  but levels 4 and 12 are grinds where it dies up to 56 times wearing the boss down.
 - Older known issues and limits: "Known issues and limits" in `docs/HISTORY.md`.
 
 ## Keeping this page current

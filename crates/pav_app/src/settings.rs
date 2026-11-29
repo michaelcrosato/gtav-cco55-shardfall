@@ -34,6 +34,13 @@ pub struct Settings {
     /// tick (`?perf=1` in the page address, `--perf` on the command line).
     #[serde(skip)]
     pub perf_log: bool,
+    /// The language asked for: the address's `?lang=`, `--lang CODE` or `lang` in
+    /// shardfall.toml ("" = the saved choice, then the system's languages).
+    pub lang: String,
+    /// A plain start (nothing named a scene, a room or a studio): the splash, then the
+    /// pavilion's plaza, where the game and the tools are places.
+    #[serde(skip)]
+    pub splash: bool,
 }
 
 impl Default for Settings {
@@ -55,6 +62,8 @@ impl Default for Settings {
             creature_name: String::new(),
             pad_script: String::new(),
             perf_log: false,
+            lang: String::new(),
+            splash: false,
         }
     }
 }
@@ -75,6 +84,9 @@ impl Settings {
             if let Some(r) = p.get("scene").filter(|r| !r.is_empty()) {
                 s.scene = r;
             }
+            if let Some(v) = p.get("lang").filter(|v| !v.is_empty()) {
+                s.lang = v;
+            }
             if let Some(v) = p.get("seed").and_then(|v| v.parse().ok()) {
                 s.seed = v;
             }
@@ -90,8 +102,10 @@ impl Settings {
             s.scene = "empty".into();
         }
         if s.scene.is_empty() {
-            // The app's default (Shardfall's town); the engine's pavilion is the `world` scene.
+            // The app's default: Shardfall opens on the pavilion's plaza (the splash first, its
+            // town through the rift); a hook game in its own scene.
             s.scene = crate::config::get().default_scene.into();
+            s.splash = crate::config::get().plaza_start;
         }
         (s, "page address (?room=NAME&seed=N)".into())
     }
@@ -156,6 +170,7 @@ impl Settings {
                 "--scene" => s.scene = it.next().cloned().unwrap_or(s.scene),
                 "--room" => s.scene = it.next().map(|r| format!("world/{r}")).unwrap_or(s.scene),
                 "--seed" => s.seed = it.next().and_then(|v| v.parse().ok()).unwrap_or(s.seed),
+                "--lang" => s.lang = it.next().cloned().unwrap_or_default(),
                 "--pad-script" => s.pad_script = it.next().cloned().unwrap_or_default(),
                 "--perf" => s.perf_log = true,
                 "--no-vsync" => s.vsync = false,
@@ -177,8 +192,10 @@ impl Settings {
             }
         }
         if s.scene.is_empty() {
-            // The app's default (Shardfall's town); the engine's pavilion is the `world` scene.
+            // The app's default: Shardfall opens on the pavilion's plaza (the splash first, its
+            // town through the rift); a hook game in its own scene.
             s.scene = crate::config::get().default_scene.into();
+            s.splash = crate::config::get().plaza_start;
         }
         (s, note)
     }
@@ -200,6 +217,7 @@ fn toml_from_str(t: &str) -> Result<Settings, String> {
             "fullscreen" => s.fullscreen = v == "true",
             "start_room" if !v.is_empty() => s.scene = format!("world/{v}"),
             "seed" => s.seed = v.parse().map_err(|_| "bad seed")?,
+            "lang" => s.lang = v.into(),
             "bridge" => s.bridge = v.into(),
             _ => {}
         }

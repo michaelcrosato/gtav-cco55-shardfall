@@ -892,6 +892,16 @@ pub(crate) fn configure_body(ph: &mut PhysicsState, body: RigidBodyHandle, def: 
 }
 
 impl Sim {
+    /// The car the player drives, for the HUD at its wheel (upstream's `DriveHud`): the gear (-1
+    /// reverse, 1–5 forward; neutral shows as first) and how far through the gear's band of
+    /// speeds the car is (vehicles v2 keeps the engine speed as 0.3–1 within the gear).
+    pub fn drive_hud(&self) -> Option<crate::frame::DriveHud> {
+        let ch = self.player()?.character.as_ref()?;
+        let v = self.state.entities.get(ch.riding?)?.vehicle.as_ref().filter(|v| v.def.kind == VehicleKind::Car)?;
+        let gear = if v.state.gear == 0 { 1 } else { v.state.gear };
+        Some(crate::frame::DriveHud { gear, rpm: ((v.state.rpm - 0.3) / 0.7).clamp(0.0, 1.0) })
+    }
+
     /// Creates a vehicle at `pos` (the ground under its centre) facing `rot`.
     pub fn spawn_vehicle(
         &mut self,

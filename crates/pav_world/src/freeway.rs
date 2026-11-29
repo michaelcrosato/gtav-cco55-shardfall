@@ -327,6 +327,7 @@ pub(crate) fn sign(at: Vec3, t: Vec3, text: &str, out: &mut Out) {
         color: Color::hex("#1d1f22"),
         mode: LabelMode::Billboard,
         facing: Default::default(),
+        lean: 0.0,
     });
 }
 

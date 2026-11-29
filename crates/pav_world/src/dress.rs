@@ -78,6 +78,7 @@ fn billboard(at: Vec3, toward: Vec3, text: &str, out: &mut Out) {
         color: Color::hex("#e8433a"),
         mode: LabelMode::Wall,
         facing,
+        lean: 0.0,
     });
 }
 

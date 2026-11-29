@@ -4,7 +4,9 @@
 # --single-file writes only target/web/<title>.html (shardfall.html): one page with the glue and gzipped wasm inside
 #   that runs from file:// or any host (scripts/pack_single_html.py; also --title, --description, --theme-color,
 #   --scene NAME for the start scene when the address names none, --header FILE for a comment at the top,
-#   --out PATH).
+#   --out PATH). --lines and --fonts carry the game's line book and fonts for its languages (Shardfall's
+#   by default: `pav lines`, assets/fonts); --hub FILE, --session-mode MODE, --model NAME and --effort
+#   LEVEL make the AI Hub's page (docs/AI_HUB.md).
 # --package NAME --bin NAME build another app binary (default: pav_app's shardfall), e.g. a game
 #   built on the engine (scripts/build-gtf-web.sh); the JS glue keeps the name shardfall.js inside.
 # Needs: rustup target add wasm32-unknown-unknown
@@ -16,6 +18,8 @@ single=false
 pack=()
 package=pav_app
 bin=shardfall
+lines=""
+fonts=""
 while (($#)); do
 	case $1 in
 	--single-file) single=true ;;
@@ -24,10 +28,17 @@ while (($#)); do
 		if [[ $1 == --package ]]; then package=$2; else bin=$2; fi
 		shift
 		;;
-	--title | --description | --theme-color | --scene | --header | --out)
+	--lines | --fonts)
 		(($# > 1)) || { echo "build-web.sh: $1 needs a value" >&2; exit 2; }
 		value=$2
-		[[ ($1 == --out || $1 == --header) && $value != /* ]] && value=$caller/$value
+		[[ $value != /* ]] && value=$caller/$value
+		if [[ $1 == --lines ]]; then lines=$value; else fonts=$value; fi
+		shift
+		;;
+	--title | --description | --theme-color | --scene | --header | --out | --hub | --session-mode | --model | --effort)
+		(($# > 1)) || { echo "build-web.sh: $1 needs a value" >&2; exit 2; }
+		value=$2
+		[[ ($1 == --out || $1 == --header || $1 == --hub) && $value != /* ]] && value=$caller/$value
 		pack+=("$1" "$value")
 		shift
 		;;
@@ -46,7 +57,17 @@ if $single; then
 	bindgen=$(mktemp -d)
 	trap 'rm -rf "$bindgen"' EXIT
 	wasm-bindgen --target web --no-typescript --out-dir "$bindgen" --out-name shardfall "$wasm"
-	python3 -I scripts/pack_single_html.py "$bindgen" "${pack[@]}"
+	# The line book as the page's game-lines block (AI Hub Languages v1), with the fonts for its
+	# languages: Shardfall's own by default; another game passes its own with --lines and --fonts.
+	if [[ $package == pav_app && -z $lines ]]; then
+		cargo run -q -p pav_tools --bin pav -- lines out="$bindgen/game-lines.json" >/dev/null
+		lines=$bindgen/game-lines.json
+		fonts=${fonts:-assets/fonts}
+	fi
+	extra=()
+	[[ -n $lines ]] && extra+=(--lines "$lines")
+	[[ -n $fonts ]] && extra+=(--fonts "$fonts")
+	python3 -I scripts/pack_single_html.py "$bindgen" "${extra[@]}" "${pack[@]}"
 	exit
 fi
 rm -rf "$out"

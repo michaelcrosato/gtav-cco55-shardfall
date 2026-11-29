@@ -984,6 +984,7 @@ fn sign(f: &Frame, s: &SignPart, out: &mut Out) {
         color,
         mode: LabelMode::Wall,
         facing: s.facing.facing(),
+        lean: 0.0,
     });
 }
 

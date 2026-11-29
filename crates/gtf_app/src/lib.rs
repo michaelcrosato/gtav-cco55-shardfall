@@ -13,6 +13,8 @@ pub fn app_config() -> pav_app::AppConfig {
         touch: pav_app::TouchMode::AttractOnly,
         dev_keys: cfg!(debug_assertions),
         sound_bank: Some(SOUNDS),
+        // The game opens on its own title, not the engine's plaza.
+        plaza_start: false,
     }
 }
 

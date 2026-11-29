@@ -56,6 +56,7 @@ ask = [
   "raycast vehicle with spring suspension",
   "handbrake drift that cuts the rear tyre grip",
   "arcade car that steers toward the stick direction",
+  "automatic gearbox with a torque cut on each shift",
   "time trial with ordered gates and a missed-gate penalty",
   "gravel traps that respawn the car at the last checkpoint",
   "tyre smoke while the car slides sideways",
@@ -97,12 +98,13 @@ src = """
 let handbrake = inp.down(buttons::JUMP);
 let brake = inp.down(buttons::CROUCH);
 let lock = v.def.steer.to_radians();
+let pull = v.gearbox.update(speed, v.def.max_speed, v.throttle, dt);
 if let Some(c) = &mut v.car {
     let over = speed.abs() > v.def.max_speed && speed.signum() == v.throttle.signum();
     for (i, w) in c.wheels_mut().iter_mut().enumerate() {
         let front = i < 2;
         w.steering = if front { (v.steer * lock) as Real } else { 0.0 };
-        w.engine_force = if front || over { 0.0 } else { (v.throttle * v.def.power) as Real };
+        w.engine_force = if front || over { 0.0 } else { (v.throttle * v.def.power * pull) as Real };
         w.brake = if brake {
             40.0
         } else if handbrake && !front {
