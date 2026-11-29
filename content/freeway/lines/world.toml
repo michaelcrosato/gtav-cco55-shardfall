@@ -1,8 +1,101 @@
 # Free roam: shops and their counters, the police and wanted level, driving, the radio, the crew switch, deaths and arrests.
 # Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
+# Made from data too: weapon.<id>.name (weapons.toml), vehicle.<key>.name (vehicles.toml), shop.<gun|mods|store>.name and
+# shop.store.item.<i> (shops.toml), crew.<key>.life.<i> and crew.ability.<key>.name (protagonists.toml), radio.scanner.*
+# and radio.place.* (radio.toml).
 
 [lines]
+# ---- Shops: the counters' menus (Bang Bang Bros., Paloma Customs, the Gas-N-Grab)
+"shop.hint.buy" = "Buy"
+"shop.hint.leave" = "Leave"
+"shop.price" = "{price} · you have {cash}"
+"shop.gun.ammo" = "{weapon} rounds ×{rounds}"
+"shop.gun.armor" = "Body armour"
+"shop.mods.respray" = "Respray"
+"shop.mods.repair" = "Repair"
+"shop.mods.like_new" = "Like new"
+"shop.mods.done" = "New paint, no questions."
+
+# ---- Saving at the safehouse bed; the pause menu's Load Game and Replay Mission (the same menus)
+"shop.save.title" = "Save game"
+"shop.load.title" = "Load game"
+"shop.replay.title" = "Replay mission"
+"shop.hint.save" = "Save"
+"shop.hint.load" = "Load"
+"shop.hint.play" = "Play"
+"shop.save.slot" = "Slot {n}"
+"shop.save.auto" = "Autosave"
+"shop.save.empty" = "Empty"
+"shop.save.done" = "Game saved"
+"shop.load.done" = "Game loaded"
+"shop.load.bad.title" = "Can't load this save"
+"shop.load.bad.body" = "It is damaged or from a newer version"
+"shop.replay.none" = "No missions passed yet"
+"shop.replay.gold" = "Gold"
+"shop.replay.silver" = "Silver"
+"shop.replay.bronze" = "Bronze"
+
+# ---- The police: what a report says (a note under WANTED and the stars)
+"heat.crime.assault" = "Assault reported"
+"heat.crime.car_theft" = "Vehicle theft reported"
+"heat.crime.brandish" = "Armed suspect"
+"heat.crime.hit_and_run" = "Hit and run"
+"heat.crime.shooting" = "Shots fired"
+"heat.crime.homicide" = "Homicide reported"
+"heat.crime.hold_up" = "Armed robbery"
+"heat.crime.attack_police" = "Officer under attack"
+"heat.crime.kill_police" = "Officer down"
+"heat.crime.destroy_police" = "Police vehicle destroyed"
+"heat.news.car_swapped" = "Suspect vehicle not found"
+# What the police put off while they are after you (a note: its title, then why)
+"heat.busy.title" = "Not now"
+"heat.busy.save" = "You can't save while the police are after you."
+"heat.busy.switch" = "Lose the police before switching."
+
+# ---- The crew: the switch wheel (hold D-pad down) and the pause menu's stats cards
+"crew.wheel.playing" = "Playing"
+"crew.wheel.not_now" = "Not now"
+"crew.stat.driving" = "Driving"
+"crew.stat.shooting" = "Shooting"
+"crew.stat.stamina" = "Stamina"
+"crew.stat.strength" = "Strength"
+"crew.stat.stealth" = "Stealth"
+
+# ---- The radio: the card on tuning in; where the police scanner says the player is
+"radio.card.talk" = "{show} with {host}"
+"radio.place.near" = "near {name}"
 
 [notes]
+"shop.hint.buy" = "A button hint in a shop's menu."
+"shop.hint.leave" = "A button hint: close the shop's menu."
+"shop.price" = "Beside an item: its price, then the player's cash."
+"shop.gun.ammo" = "A box of ammunition for a gun the player owns: {rounds} rounds."
+"shop.gun.armor" = "Bulletproof vest, sold at the gun store."
+"shop.mods.like_new" = "Beside Repair when the car has no damage."
+"shop.mods.done" = "A note from Paloma Customs after a respray (the police lose the car)."
+"shop.hint.play" = "A button hint: play the chosen mission again."
+"shop.save.slot" = "A save slot, numbered."
+"shop.save.empty" = "Beside a save slot with nothing in it."
+"shop.replay.gold" = "The best medal won on the mission (replay list)."
+"heat.crime.assault" = "A crime reported to the police (a note under the wanted stars)."
+"heat.crime.brandish" = "Someone was seen with a weapon drawn."
+"heat.crime.kill_police" = "Police jargon: an officer has been killed."
+"heat.news.car_swapped" = "The police lost the player's car: a star drops."
+"heat.busy.title" = "A note's title: not while the police are after you."
+"crew.wheel.playing" = "On the switch wheel: the protagonist being played."
+"crew.wheel.not_now" = "On the switch wheel: cannot switch to them now."
+"crew.stat.driving" = "A skill bar on a protagonist's stats card."
+"radio.card.talk" = "The radio card on the talk station: the show's name, then its host's."
+"radio.place.near" = "Where, for the scanner's {at}: near a landmark ({name})."
 
 [max]
+"shop.hint.buy" = 12
+"shop.hint.leave" = 12
+"shop.hint.save" = 12
+"shop.hint.load" = 12
+"shop.hint.play" = 12
+"crew.stat.driving" = 12
+"crew.stat.shooting" = 12
+"crew.stat.stamina" = 12
+"crew.stat.strength" = 12
+"crew.stat.stealth" = 12

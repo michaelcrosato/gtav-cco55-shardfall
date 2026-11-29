@@ -2,7 +2,107 @@
 # Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
 
 [lines]
+# The title card before a mission (its name, who plays it, the medal goals).
+"mission.card.start" = "Start"
+
+# MISSION FAILED: the banner, then the card (Retry, Skip after three fails, Quit).
+"mission.failed.title" = "MISSION FAILED"
+"mission.failed.retry" = "Retry"
+"mission.failed.skip" = "Skip"
+"mission.failed.quit" = "Quit"
+"mission.failed.skip_note" = "Move on to the next part"
+"mission.failed.select" = "Select"
+
+# Why it failed (under MISSION FAILED; a mission's own reasons come from its file).
+"mission.fail.died" = "You died."
+"mission.fail.busted" = "You were busted."
+"mission.fail.vehicle" = "The vehicle was destroyed."
+"mission.fail.lost" = "You lost them."
+"mission.fail.noticed" = "They spotted you."
+"mission.fail.dead" = "They are dead."
+"mission.fail.away" = "They got away."
+"mission.fail.defend" = "They didn't make it."
+"mission.fail.jump" = "The car didn't make it."
+"mission.fail.spotted" = "You were spotted."
+"mission.fail.clerk" = "The clerk is dead."
+"mission.fail.race" = "You lost the race."
+
+# MISSION PASSED: the banner (the medal under it), then the results.
+"mission.passed.title" = "MISSION PASSED"
+"mission.passed.gold" = "Gold medal"
+"mission.passed.silver" = "Silver medal"
+"mission.passed.bronze" = "Bronze medal"
+"mission.results.time" = "Time"
+"mission.results.done" = "Done"
+"mission.results.missed" = "Missed"
+"mission.results.continue" = "Continue"
+
+# The pause menu's BRIEF: what became of the missions lately.
+"mission.log.passed" = "~g~Passed~s~ {title}"
+"mission.log.gold" = "~g~Passed~s~ {title} (gold)"
+"mission.log.silver" = "~g~Passed~s~ {title} (silver)"
+"mission.log.bronze" = "~g~Passed~s~ {title} (bronze)"
+"mission.log.failed" = "~r~Failed~s~ {title}: {reason}"
+
+# On the way: the HUD, the prompts and the markers.
+"mission.parallel.switch" = "Switch to the others: ~btn:down~ opens the switch wheel."
+"mission.cutscene.skip" = "Skip"
+"mission.hud.time" = "TIME"
+"mission.hud.detection" = "DETECTION"
+"mission.hud.bag" = "BAG"
+"mission.hud.race" = "LAP {lap}/{laps}  ·  POS {place}/{of}"
+"mission.interact.hold" = "Hold"
+"mission.marker.gate" = "Gate"
+"mission.map.objective" = "Objective"
+
+# The planning board: a card for each way to do the job.
+"mission.board.look" = "Look"
+"mission.board.choose" = "Choose"
+"mission.board.cost" = "${cost}"
 
 [notes]
+"mission.card.start" = "Button hint on a mission's title card."
+"mission.failed.skip" = "Skips the part of the mission the player keeps failing."
+"mission.failed.skip_note" = "Under Skip on the fail card."
+"mission.failed.select" = "Button hint on the fail card."
+"mission.fail.died" = "Why a mission or an activity ended."
+"mission.fail.lost" = "Fell too far behind someone they were following."
+"mission.fail.noticed" = "Followed someone too closely."
+"mission.fail.dead" = "Someone to catch alive was killed."
+"mission.fail.away" = "Someone being chased escaped."
+"mission.fail.defend" = "The people to protect were killed."
+"mission.fail.jump" = "The car was wrecked landing a jump."
+"mission.fail.clerk" = "The shop clerk in a hold-up was killed."
+"mission.passed.gold" = "Under MISSION PASSED."
+"mission.results.time" = "The time the mission took (results card)."
+"mission.results.done" = "A medal goal met (results card)."
+"mission.results.missed" = "A medal goal not met (results card)."
+"mission.log.passed" = "{title} is the mission's."
+"mission.log.gold" = "{title} is the mission's; gold is the medal won."
+"mission.log.failed" = "{title} is the mission's, {reason} why it failed."
+"mission.parallel.switch" = "Objective while the rest of the crew still have their parts to do."
+"mission.cutscene.skip" = "Button hint: skip the cutscene."
+"mission.hud.detection" = "Meter: how near the guards are to spotting the player."
+"mission.hud.bag" = "Meter: the till's cash going into the bag in a hold-up."
+"mission.hud.race" = "Race meter: the lap of how many, the place in the field."
+"mission.interact.hold" = "Button prompt: hold it to do the step's task."
+"mission.marker.gate" = "A race checkpoint's marker."
+"mission.map.objective" = "The map's marker for where the mission goes next."
+"mission.board.look" = "Hint: the D-pad goes through the cards."
+"mission.board.cost" = "A plan's cost, on its card."
 
 [max]
+"mission.card.start" = 14
+"mission.failed.retry" = 18
+"mission.failed.skip" = 18
+"mission.failed.quit" = 18
+"mission.failed.select" = 14
+"mission.results.continue" = 14
+"mission.cutscene.skip" = 14
+"mission.hud.time" = 12
+"mission.hud.detection" = 16
+"mission.hud.bag" = 16
+"mission.interact.hold" = 24
+"mission.marker.gate" = 14
+"mission.board.look" = 14
+"mission.board.choose" = 14
