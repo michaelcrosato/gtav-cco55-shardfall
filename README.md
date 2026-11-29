@@ -130,21 +130,23 @@ brands in it are fictional.
 - **SOURCE:** *Grand Theft Auto V* — Rockstar North / Rockstar Games, 2013 (PlayStation 3, Xbox 360;
   later PlayStation 4, Xbox One, PC, PlayStation 5, Xbox Series X|S).
 - **GAME ENGINE:** Pavilion engine from the Shardfall repository,
-  https://github.com/michaelcrosato/shardfall, pinned at commit
-  `0098196140d279979b622ee4373cf498d95fc9e1` ("Co-op plan on hold (#74)", 2026-10-16), workspace
-  version 0.1.0: Rust 1.98.1, wgpu 30 (WebGPU in the browser, Vulkan/DX12 native), rapier3d 0.36,
-  egui 0.36, glam 0.33, cpal 0.18, gilrs 0.11. Handoff route: `START_HERE.md` →
-  `docs/MAKE_A_GAME.md`, extended per PLAN.md §6.
+  https://github.com/michaelcrosato/shardfall, first pinned at commit
+  `0098196140d279979b622ee4373cf498d95fc9e1` ("Co-op plan on hold (#74)", 2026-10-16) and updated
+  on 2026-11-29 to `d199a741ff91de1283322ff2abdddda8b74d0887` ("On 52in1's wall: v10 (the map
+  fix) replaces v9 (#107)", 2026-11-19; `docs/ENGINE_UPSTREAM.md`), workspace version 0.1.0: Rust
+  1.98.1, wgpu 30 (WebGPU in the browser, Vulkan/DX12 native), rapier3d 0.36, egui 0.36, glam
+  0.33, cpal 0.18, gilrs 0.11. Handoff route: `START_HERE.md` → `docs/MAKE_A_GAME.md`, extended
+  per PLAN.md §6.
 - **Environment:** Claude Code (container builds 2.1.302 for planning, 2.1.310 for building) in
   Anthropic-managed cloud sessions started from the Claude desktop app. Linux: Ubuntu 24.04.5 LTS,
   4 vCPU, 15 GB RAM, no GPU — headless captures render on Mesa lavapipe (software Vulkan); browser
   checks run in headless Chromium via Playwright (SwiftShader WebGPU); native window checks run
   under Xvfb; the Windows build is cross-compiled with mingw-w64 and smoke-tested under Wine.
   Player targets: Windows on an NVIDIA RTX 3060 Ti, and WebGPU browsers (Chrome, Edge).
-- **Model and Effort Level:** AI lab: Anthropic (Claude). Planning and building both ran at
-  reasoning effort **max** (confirmed from the sessions' metadata). The exact model is stated in
-  the delivery chat report, not here: this environment keeps model identifiers out of repository
-  files.
+- **Model and Effort Level:** AI lab: Anthropic (Claude). Planning, building and the 2026-11-29
+  update ran at reasoning effort **max** (confirmed from the sessions' metadata). The exact model
+  is stated in the delivery chat report (and in the 52in1 page's `hub:model`), not here: this
+  environment keeps model identifiers out of repository files.
 
 The engine evaluation — what was used, what wasn't and the one change we would make — is in
 [`docs/gtf/ENGINE_ANALYSIS.md`](docs/gtf/ENGINE_ANALYSIS.md).
