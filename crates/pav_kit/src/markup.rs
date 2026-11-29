@@ -337,8 +337,27 @@ impl Cx<'_> {
             }
             out.push(RichLine { items, width: x });
         }
-        let line_h = font.size * 1.22;
-        let row_h = self.galley("H", font.clone(), base).size().y;
+        let mut line_h = font.size * 1.22;
+        let mut row_h = self.galley("H", font.clone(), base).size().y;
+        if pav_core::lines::rtl() {
+            // Right-to-left scripts stand taller than the Latin face the rows are measured by
+            // (Arabic's letters reach above its capitals and hang below its baseline): the rows
+            // part by the tallest line's ink, so a wrapped line never touches the one above.
+            let (top, bottom) = out
+                .iter()
+                .flat_map(|l| &l.items)
+                .filter_map(|i| match i {
+                    RichItem::Text { galley, .. } if galley.mesh_bounds.is_positive() => {
+                        Some((galley.mesh_bounds.top(), galley.mesh_bounds.bottom()))
+                    }
+                    _ => None,
+                })
+                .fold((f32::MAX, f32::MIN), |(t, b), (gt, gb)| (t.min(gt), b.max(gb)));
+            if top < bottom {
+                line_h = line_h.max(bottom - top + font.size * 0.15);
+                row_h = row_h.max(bottom);
+            }
+        }
         let height = (out.len().max(1) - 1) as f32 * line_h + row_h;
         Rich { lines: out, size: vec2(widest, height), line_h, cap: self.cap(&font), font }
     }

@@ -385,10 +385,21 @@ impl Cx<'_> {
                 }
                 for (label, v) in card.bars.iter().take(5) {
                     let lf = self.bold(size::BODY);
-                    let lr =
-                        c.text(pos2(r.left() + pad, y), Align2::LEFT_TOP, label.to_uppercase(), lf, color::TEXT_DIM, Fx::None);
-                    let bar =
-                        Rect::from_min_size(pos2(r.left() + pad, lr.bottom() + self.px(12.0)), vec2(inner_w, self.px(14.0)));
+                    // (From the start side: the right in a right-to-left language.)
+                    let (lx, la) = if pav_core::lines::rtl() {
+                        (r.right() - pad, Align2::RIGHT_TOP)
+                    } else {
+                        (r.left() + pad, Align2::LEFT_TOP)
+                    };
+                    let label = label.to_uppercase();
+                    // (Clear of the letters that hang below the baseline: Arabic's.)
+                    let gap = if pav_core::lines::rtl() {
+                        self.px(12.0).max(c.hang(&label, &lf) + self.px(3.0))
+                    } else {
+                        self.px(12.0)
+                    };
+                    let lr = c.text(pos2(lx, y), la, label, lf, color::TEXT_DIM, Fx::None);
+                    let bar = Rect::from_min_size(pos2(r.left() + pad, lr.bottom() + gap), vec2(inner_w, self.px(14.0)));
                     c.bar(bar, *v, accent);
                     y = bar.bottom() + self.px(20.0);
                 }

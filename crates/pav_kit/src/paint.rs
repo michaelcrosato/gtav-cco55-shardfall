@@ -425,8 +425,31 @@ impl Cx<'_> {
         }
         // Right to left: a run with right-to-left letters is drawn from the face's twin (its
         // script's font first: `theme::rtl_family`), readied for egui's shaper.
-        let font = crate::theme::rtl_family(&font, &text).unwrap_or(font);
-        self.p.layout_no_wrap(pav_core::lines::for_rtl_shaper(&text), font, color)
+        let Some(twin) = crate::theme::rtl_family(&font, &text) else {
+            return self.p.layout_no_wrap(pav_core::lines::for_rtl_shaper(&text), font, color);
+        };
+        let galley = self.p.layout_no_wrap(pav_core::lines::for_rtl_shaper(&text), twin, color);
+        // egui puts a row's baseline where its family's first font has it, and the script's
+        // font that leads the twin stands taller than the kit's faces (Noto Sans Arabic's ascent
+        // is 1.37 em, Barlow's 1.0): the line is lifted onto the face's own baseline, which the
+        // kit lays text out by (`cap`).
+        let baseline = |g: &Galley, lead_only: bool| {
+            let row = g.rows.first()?;
+            let glyph = row.row.glyphs.iter().find(|gl| !lead_only || (gl.font_face_ascent - gl.font_ascent).abs() < 0.01)?;
+            Some(row.pos.y + glyph.pos.y)
+        };
+        let face = self.p.layout_no_wrap("H".into(), font, color);
+        let lift = match (baseline(&galley, true), baseline(&face, false)) {
+            (Some(twin), Some(face)) if twin - face > 0.5 => twin - face,
+            _ => return galley,
+        };
+        let mut lifted = (*galley).clone();
+        for row in &mut lifted.rows {
+            row.pos.y -= lift;
+        }
+        lifted.rect = lifted.rect.translate(vec2(0.0, -lift));
+        lifted.mesh_bounds = lifted.mesh_bounds.translate(vec2(0.0, -lift));
+        Arc::new(lifted)
     }
 
     pub fn text_width(&self, text: &str, font: &FontId) -> f32 {
@@ -492,6 +515,14 @@ impl Cx<'_> {
         };
         self.paint_galley(pos2(x, top - ct), galley, color, fx);
         Rect::from_min_size(pos2(x, top), vec2(w, cap_h))
+    }
+
+    /// How far `text` draws below its cap box ([`Cx::text`]'s, which ends at the baseline): the
+    /// letters of a script with no capitals hang below it (Arabic). About 0 for Latin capitals.
+    pub fn hang(&self, text: &str, font: &FontId) -> f32 {
+        let g = self.galley(text, font.clone(), Color32::WHITE);
+        let (_, cb) = self.cap(font);
+        if g.mesh_bounds.is_positive() { (g.mesh_bounds.bottom() - cb).max(0.0) } else { 0.0 }
     }
 
     /// Text filled with a vertical gradient (logo, banners). The glyph vertices of a copy of
