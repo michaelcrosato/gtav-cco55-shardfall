@@ -331,6 +331,7 @@ impl PreviewState {
             creature_preview: None,
             creature: None,
             present: None,
+            round: None,
         }
     }
 }

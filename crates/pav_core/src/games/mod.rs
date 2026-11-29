@@ -130,6 +130,68 @@ pub trait Game: Clone + Serialize + DeserializeOwned + Send + Sync + 'static {
     fn legacy_controls(&self) -> bool {
         true
     }
+
+    /// This player's standing in an AI Hub round (Session Protocol v1), once per published
+    /// frame: the score, its label and stats (parallel and ghost), how a moment stands, and what
+    /// to show the other players (ghost). None outside a round. A game plays rounds by building
+    /// the scenes `<KEY>/round/<mode>/<seat>` and `<KEY>/moment/<id>` ([`RoundScene`]); the
+    /// engine's round (`pav_app::round`) builds them from the hub's info and reports this.
+    fn round(&self, _sim: &Sim) -> Option<RoundView> {
+        None
+    }
+}
+
+/// A hook game's standing in an AI Hub round ([`Game::round`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RoundView {
+    /// Higher is ahead (parallel and ghost): what the hub ranks players by.
+    pub score: f64,
+    /// The scoreboard's words for the score (`$4,250`, `5 shards`), in the player's language.
+    pub label: String,
+    /// The result's stats, at most six: a name in the player's language and a value.
+    pub stats: Vec<(String, f64)>,
+    /// Where the player is: another player's ghost shows only where both are (0: one place).
+    pub place: u32,
+    /// What this player shows as to the others (ghost): a kind (`hero`, `car`) and the object
+    /// of this frame whose place and pose are sent.
+    pub ghost: Option<(String, EntityId)>,
+    /// What another player's ghost of each kind is drawn as: an object of this frame, copied.
+    pub looks: Vec<(String, EntityId)>,
+    /// Moments: won (`Some(true)`) or lost once decided; None while it plays.
+    pub outcome: Option<bool>,
+    /// Moments: what an undecided moment counts as at time-up (a moment to survive: still
+    /// standing is a win).
+    pub holds: bool,
+}
+
+/// A round scene's rest after `<KEY>/`: `round/<mode>/<seat>` (parallel or ghost: each player
+/// plays the same start, its seat choosing who) or `moment/<id>`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RoundScene {
+    Round { mode: String, seat: u32 },
+    Moment { id: String },
+}
+
+impl RoundScene {
+    /// Reads a scene's rest (`build`'s `Option<&str>`).
+    pub fn parse(rest: &str) -> Option<RoundScene> {
+        let mut parts = rest.split('/');
+        match (parts.next(), parts.next(), parts.next(), parts.next()) {
+            (Some("round"), Some(mode), seat, None) if !mode.is_empty() => {
+                Some(RoundScene::Round { mode: mode.to_string(), seat: seat.and_then(|s| s.parse().ok()).unwrap_or(0) })
+            }
+            (Some("moment"), Some(id), None, None) if !id.is_empty() => Some(RoundScene::Moment { id: id.to_string() }),
+            _ => None,
+        }
+    }
+
+    /// The scene to build for game `key`.
+    pub fn scene(&self, key: &str) -> String {
+        match self {
+            RoundScene::Round { mode, seat } => format!("{key}/round/{mode}/{seat}"),
+            RoundScene::Moment { id } => format!("{key}/moment/{id}"),
+        }
+    }
 }
 
 /// One line of [`GAMES`]: made with [`entry`].
@@ -218,6 +280,9 @@ impl GameBox {
     pub fn prompts(&self, sim: &Sim) -> Vec<(&'static str, String)> {
         self.0.prompts(sim)
     }
+    pub fn round(&self, sim: &Sim) -> Option<RoundView> {
+        self.0.round(sim)
+    }
 
     pub fn status(&self, sim: &Sim) -> serde_json::Value {
         self.0.status(sim)
@@ -291,6 +356,7 @@ trait DynGame: Send + Sync {
     fn post(&mut self, sim: &mut Sim, dt: f32, events: &mut Vec<SimEvent>);
     fn hud(&self, sim: &Sim) -> Vec<String>;
     fn prompts(&self, sim: &Sim) -> Vec<(&'static str, String)>;
+    fn round(&self, sim: &Sim) -> Option<RoundView>;
     fn status(&self, sim: &Sim) -> serde_json::Value;
     fn outcome(&self) -> Outcome;
     fn bot(&self, sim: &Sim) -> InputFrame;
@@ -325,6 +391,9 @@ impl<G: Game> DynGame for G {
     }
     fn prompts(&self, sim: &Sim) -> Vec<(&'static str, String)> {
         Game::prompts(self, sim)
+    }
+    fn round(&self, sim: &Sim) -> Option<RoundView> {
+        Game::round(self, sim)
     }
     fn status(&self, sim: &Sim) -> serde_json::Value {
         Game::status(self, sim)
@@ -419,6 +488,11 @@ impl Sim {
     /// The running game's presentation for this tick (`Game::present`).
     pub fn present(&self) -> Option<PlayFrame> {
         self.play().and_then(|g| g.present(self))
+    }
+
+    /// The running hook game's standing in an AI Hub round (`Game::round`).
+    pub fn play_round(&self) -> Option<RoundView> {
+        self.play().and_then(|g| g.round(self))
     }
 
     pub(crate) fn play_prompts(&self) -> Vec<(String, String)> {

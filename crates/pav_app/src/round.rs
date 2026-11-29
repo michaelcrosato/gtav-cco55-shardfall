@@ -9,11 +9,15 @@
 //! - Shared world: `crate::coop` (several heroes in one world, kept in lockstep), co-op or versus.
 //! - Moments: each load plays one short moment (`pav_core::arpg::moments`), the same on every
 //!   copy; the copy reports whether its player cleared it, then holds still.
+//! - A hook game (`pav_core::games`, E15) plays the same rounds through its own scenes
+//!   (`RoundScene`: `<key>/round/<mode>/<seat>`, `<key>/moment/<id>`) and reports its standing
+//!   each frame (`RenderFrame::round`): the score and its label, the stats, a moment's outcome,
+//!   and what its ghost is (a hero, a car) and how the others' are drawn.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use pav_core::frame::{RenderFrame, RenderObject};
 use pav_core::puppet::{PuppetDef, PuppetState};
 use serde::{Deserialize, Serialize};
@@ -42,8 +46,12 @@ pub struct Ghost {
     pub color: egui::Color32,
     def: Option<Arc<PuppetDef>>,
     feet_offset: f32,
-    /// Where they are: a place code (`Place::code`).
+    /// Where they are: a place code (`Place::code`, or a hook game's `RoundView::place`).
     pub place: u32,
+    /// A hook game's ghost: what it shows as (`RoundView::ghost`'s kind) and which way it faces.
+    kind: String,
+    rot: Quat,
+    target_rot: Quat,
     /// Shown position (smoothed toward `target`), and the last reported one.
     pub pos: Vec3,
     target: Vec3,
@@ -55,7 +63,7 @@ pub struct Ghost {
 }
 
 /// A ghost's report.
-#[derive(Serialize, Deserialize)]
+#[derive(Default, Serialize, Deserialize)]
 struct Report {
     /// Kind: "g" (where and how), "look" (the hero's look, once).
     k: String,
@@ -69,6 +77,11 @@ struct Report {
     def: Option<PuppetDef>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     fo: Option<f32>,
+    /// A hook game's ghost: its kind and rotation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kd: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    q: Option<[f32; 4]>,
 }
 
 /// The seat colours the hub uses.
@@ -90,6 +103,8 @@ pub struct RoundOut {
     pub build_shared: Option<u64>,
     /// Build this moment from the seed.
     pub build_moment: Option<(String, u64)>,
+    /// A hook game's round: build this scene from the seed (`RoundScene::scene`).
+    pub build_scene: Option<(String, u64)>,
     /// Hold the world still.
     pub hold: bool,
     /// Let the player steer.
@@ -122,6 +137,11 @@ pub struct Round {
     /// Moments: the moment as last seen, and whether the hero was down.
     moment: Option<pav_core::arpg::moments::MomentView>,
     hero_down: bool,
+    /// A hook game's key (`pav_core::games`): its rounds are its own scenes, and its standing
+    /// comes from `RenderFrame::round` (None: Shardfall's rounds).
+    hook: Option<&'static str>,
+    /// A hook game's standing, as last seen.
+    view: Option<std::sync::Arc<pav_core::games::RoundView>>,
 }
 
 impl Round {
@@ -144,6 +164,8 @@ impl Round {
             fonts_due: false,
             moment: None,
             hero_down: false,
+            hook: pav_core::games::find(crate::config::get().default_scene).map(|e| e.key),
+            view: None,
         }
     }
 
@@ -175,7 +197,19 @@ impl Round {
             if let Some(info) = hub::info() {
                 log::info!("round {}: {} players, mode {}, seed {}", info.round, info.players.len(), info.mode, info.seed);
                 let seat = info.players.iter().position(|p| p.id == info.me).unwrap_or(0);
-                if info.shared() {
+                if let Some(key) = self.hook {
+                    // A hook game: a moment, or each player's own copy of the same start (a
+                    // shared world is Shardfall's: a hook game plays it as parallel).
+                    use pav_core::games::RoundScene;
+                    let scene = match (&info.moment, info.moments()) {
+                        (Some(id), true) => RoundScene::Moment { id: id.clone() },
+                        _ => RoundScene::Round {
+                            mode: if info.ghost() { "ghost".into() } else { "parallel".into() },
+                            seat: seat as u32,
+                        },
+                    };
+                    out.build_scene = Some((scene.scene(key), info.seed));
+                } else if info.shared() {
                     self.coop = Some(crate::coop::Coop::new(&info));
                     out.build_shared = Some(info.seed);
                 } else if info.moments() {
@@ -193,6 +227,9 @@ impl Round {
                             def: None,
                             feet_offset: 0.9,
                             place: u32::MAX,
+                            kind: String::new(),
+                            rot: Quat::IDENTITY,
+                            target_rot: Quat::IDENTITY,
                             pos: Vec3::ZERO,
                             target: Vec3::ZERO,
                             state: PuppetState::default(),
@@ -208,7 +245,11 @@ impl Round {
             out.hold = true;
             return out;
         }
-        if let Some(g) = &frame.game {
+        if self.hook.is_some() {
+            if let Some(v) = &frame.round {
+                self.view = Some(v.clone());
+            }
+        } else if let Some(g) = &frame.game {
             let depth = match g.place {
                 pav_core::arpg::Place::Level(n) => n,
                 _ => 0,
@@ -231,9 +272,15 @@ impl Round {
         let live = matches!(self.phase, Phase::Waiting | Phase::Countdown | Phase::Playing);
         if live && (info.parallel() || info.ghost()) && self.clock - self.last_progress >= 1.0 {
             self.last_progress = self.clock;
-            let (depth, kills) = self.standing;
-            let label = pav_core::lines::logical("session.progress", &[("depth", depth.into()), ("kills", kills.into())]);
-            hub::progress(pav_core::arpg::round::score(depth, kills), &label);
+            if self.hook.is_some() {
+                if let Some(v) = &self.view {
+                    hub::progress(v.score, &v.label);
+                }
+            } else {
+                let (depth, kills) = self.standing;
+                let label = pav_core::lines::logical("session.progress", &[("depth", depth.into()), ("kills", kills.into())]);
+                hub::progress(pav_core::arpg::round::score(depth, kills), &label);
+            }
         }
         if info.ghost() && live {
             self.send_ghost(frame);
@@ -244,7 +291,10 @@ impl Round {
         let mut decided = false;
         if info.moments() {
             hub::moment_standing(self.moment_won());
-            decided = self.moment.as_ref().is_some_and(|m| m.outcome.is_some());
+            decided = match self.hook {
+                Some(_) => self.view.as_ref().is_some_and(|v| v.outcome.is_some()),
+                None => self.moment.as_ref().is_some_and(|m| m.outcome.is_some()),
+            };
             if decided && self.phase == Phase::Playing {
                 self.report();
             }
@@ -292,6 +342,9 @@ impl Round {
     /// to survive is cleared at time-up by a hero still standing).
     fn moment_won(&self) -> bool {
         use pav_core::arpg::moments::Goal;
+        if self.hook.is_some() {
+            return self.view.as_ref().is_some_and(|v| v.outcome.unwrap_or(v.holds));
+        }
         match &self.moment {
             Some(m) => m.outcome.unwrap_or(m.goal == Goal::Survive && !self.hero_down),
             None => false,
@@ -307,6 +360,13 @@ impl Round {
         self.reported = true;
         if self.info.as_ref().is_some_and(|i| i.moments()) {
             hub::result(&serde_json::json!({ "won": self.moment_won(), "time": hub::time().max(0.0) }));
+            return;
+        }
+        if self.hook.is_some() {
+            let v = self.view.clone().unwrap_or_default();
+            let stats: serde_json::Map<String, serde_json::Value> =
+                v.stats.iter().take(6).map(|(k, n)| (k.clone(), serde_json::json!(n))).collect();
+            hub::result(&serde_json::json!({ "score": v.score, "stats": stats }));
             return;
         }
         let (depth, kills) = self.standing;
@@ -333,6 +393,31 @@ impl Round {
                     g.feet_offset = fo;
                 }
             }
+            "g" if r.kd.is_some() => {
+                // A hook game's ghost: a kind, a place, where and which way (a hero's pose too).
+                let (Some(pl), Some(p), Some(kd)) = (r.pl, r.p, r.kd) else { return };
+                let p = Vec3::from(p);
+                let q = r.q.map(Quat::from_array).unwrap_or(Quat::IDENTITY).normalize();
+                if !g.seen || pl != g.place || kd != g.kind || g.target.distance(p) > 6.0 {
+                    g.pos = p;
+                    g.rot = q;
+                }
+                if let Some(s) = r.s {
+                    let gap = (now - g.heard_at).clamp(0.02, 1.0) as f32;
+                    let mut dp = s.phase - g.state.phase;
+                    if dp < 0.0 {
+                        dp += 1.0;
+                    }
+                    g.phase_rate = if g.seen { (dp / gap).clamp(0.0, 4.0) } else { 0.0 };
+                    g.state = s;
+                }
+                g.place = pl;
+                g.kind = kd;
+                g.target = p;
+                g.target_rot = q;
+                g.heard_at = now;
+                g.seen = true;
+            }
             "g" => {
                 let (Some(pl), Some(p), Some(s)) = (r.pl, r.p, r.s) else { return };
                 let p = Vec3::from(p);
@@ -358,20 +443,53 @@ impl Round {
 
     /// Ghost: this hero's look (once) and where it is and how it moves (ten times a second).
     fn send_ghost(&mut self, frame: &RenderFrame) {
+        if self.hook.is_some() {
+            self.send_hook_ghost(frame);
+            return;
+        }
         let Some(pid) = frame.player else { return };
         let Some(me) = frame.objects.iter().find(|o| o.id == pid) else { return };
         let Some(puppet) = &me.puppet else { return };
         let place = frame.game.as_ref().map(|g| g.place.code()).unwrap_or(0);
         if !self.look_sent {
             let def = puppet.def.as_deref().cloned().unwrap_or_else(|| frame.puppet_def.clone());
-            let r = Report { k: "look".into(), pl: None, p: None, s: None, def: Some(def), fo: Some(puppet.feet_offset) };
+            let r = Report { k: "look".into(), def: Some(def), fo: Some(puppet.feet_offset), ..Report::default() };
             self.look_sent = hub::send(&serde_json::to_value(&r).unwrap_or_default(), None, true);
         }
         if self.clock - self.last_send < 0.1 {
             return;
         }
         self.last_send = self.clock;
-        let r = Report { k: "g".into(), pl: Some(place), p: Some(me.pos.to_array()), s: Some(puppet.state), def: None, fo: None };
+        let r = Report { k: "g".into(), pl: Some(place), p: Some(me.pos.to_array()), s: Some(puppet.state), ..Report::default() };
+        hub::send(&serde_json::to_value(&r).unwrap_or_default(), None, false);
+    }
+
+    /// A hook game's ghost: the object its standing names (a hero, a car), its look when a
+    /// hero's (once), and ten times a second its place, position, rotation and pose.
+    fn send_hook_ghost(&mut self, frame: &RenderFrame) {
+        let Some(v) = &frame.round else { return };
+        let Some((kind, id)) = &v.ghost else { return };
+        let Some(me) = frame.objects.iter().find(|o| o.id == *id) else { return };
+        if !self.look_sent
+            && let Some(puppet) = &me.puppet
+        {
+            let def = puppet.def.as_deref().cloned().unwrap_or_else(|| frame.puppet_def.clone());
+            let r = Report { k: "look".into(), def: Some(def), fo: Some(puppet.feet_offset), ..Report::default() };
+            self.look_sent = hub::send(&serde_json::to_value(&r).unwrap_or_default(), None, true);
+        }
+        if self.clock - self.last_send < 0.1 {
+            return;
+        }
+        self.last_send = self.clock;
+        let r = Report {
+            k: "g".into(),
+            pl: Some(v.place),
+            p: Some(me.pos.to_array()),
+            s: me.puppet.as_ref().map(|p| p.state),
+            kd: Some(kind.clone()),
+            q: Some(me.rot.to_array()),
+            ..Report::default()
+        };
         hub::send(&serde_json::to_value(&r).unwrap_or_default(), None, false);
     }
 
@@ -379,6 +497,7 @@ impl Round {
         let k = 1.0 - (-dt * 12.0).exp();
         for g in self.ghosts.values_mut() {
             g.pos += (g.target - g.pos) * k;
+            g.rot = g.rot.slerp(g.target_rot, k);
             g.state.phase = (g.state.phase + g.phase_rate * dt).fract();
             g.state.time += dt;
         }
@@ -387,6 +506,9 @@ impl Round {
     /// The other players' heroes on this depth, as objects to draw (copied from this player's
     /// own hero, so they look and light the same).
     pub fn ghost_objects(&self, frame: &RenderFrame) -> Vec<RenderObject> {
+        if self.hook.is_some() {
+            return self.hook_ghost_objects(frame);
+        }
         let Some(pid) = frame.player else { return Vec::new() };
         let Some(me) = frame.objects.iter().find(|o| o.id == pid) else { return Vec::new() };
         let place = frame.game.as_ref().map(|g| g.place.code()).unwrap_or(0);
@@ -409,13 +531,48 @@ impl Round {
         out
     }
 
+    /// A hook game's ghosts in this place: each a copy of the object its standing draws that
+    /// kind as (`RoundView::looks`), where the other player is, tinted their seat's colour
+    /// when it is a hero.
+    fn hook_ghost_objects(&self, frame: &RenderFrame) -> Vec<RenderObject> {
+        let Some(v) = &frame.round else { return Vec::new() };
+        let mut out = Vec::new();
+        for (id, g) in &self.ghosts {
+            if !g.seen || g.place != v.place {
+                continue;
+            }
+            let Some(look) = v.looks.iter().find(|(k, _)| *k == g.kind).map(|(_, e)| *e) else { continue };
+            let Some(template) = frame.objects.iter().find(|o| o.id == look) else { continue };
+            let mut o = template.clone();
+            o.id = pav_core::EntityId(u32::MAX - 16 - id);
+            o.pos = g.pos;
+            o.rot = g.rot;
+            if let Some(p) = o.puppet.as_mut() {
+                p.state = g.state;
+                p.feet_offset = g.feet_offset;
+                if let Some(def) = &g.def {
+                    p.def = Some(def.clone());
+                }
+                p.tint = Some(([g.color.r() as f32 / 255.0, g.color.g() as f32 / 255.0, g.color.b() as f32 / 255.0], 0.18));
+            }
+            out.push(o);
+        }
+        out
+    }
+
     /// Ghosts' names over their heads, the countdown, and the wait before the start.
     pub fn overlay(&self, ctx: &egui::Context, frame: &RenderFrame, view_proj: glam::Mat4) {
         let screen = ctx.content_rect();
         let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("round")));
-        let place = frame.game.as_ref().map(|g| g.place.code()).unwrap_or(0);
+        let place = match (&frame.round, &frame.game) {
+            (Some(v), _) => v.place,
+            (None, Some(g)) => g.place.code(),
+            (None, None) => 0,
+        };
         for g in self.ghosts.values().filter(|g| g.seen && g.place == place) {
-            let head = view_proj.project_point3(g.pos + Vec3::Y * 1.4);
+            // (A car's roof is higher than a hero's head.)
+            let lift = if g.kind.is_empty() || g.kind == "hero" { 1.4 } else { 2.2 };
+            let head = view_proj.project_point3(g.pos + Vec3::Y * lift);
             if head.z < 0.0 || head.z > 1.0 || head.x.abs() > 1.2 || head.y.abs() > 1.2 {
                 continue;
             }

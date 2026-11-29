@@ -423,12 +423,18 @@ impl Session {
         let Gpu { headless, renderer, ui, ui_lang, .. } = gpu;
         let ui = ui.get_or_insert_with(|| pav_kit::Offscreen::new(&headless.device, pav_render::capture::OVERLAY_FORMAT));
         // The language's fonts (Noto for other scripts) behind the kit's faces, as the app has.
-        let lang = pav_core::lines::language();
-        if *ui_lang != lang {
-            pav_ui::fonts::set_extra(pav_kit::add_fonts);
-            pav_ui::fonts::install_embedded(ui.context(), &lang, &[]);
-            *ui_lang = lang;
+        // (Captures are native: a browser build has no headless GPU and no embedded fonts.)
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let lang = pav_core::lines::language();
+            if *ui_lang != lang {
+                pav_ui::fonts::set_extra(pav_kit::add_fonts);
+                pav_ui::fonts::install_embedded(ui.context(), &lang, &[]);
+                *ui_lang = lang;
+            }
         }
+        #[cfg(target_arch = "wasm32")]
+        let _ = ui_lang;
         let rgba =
             pav_render::capture::render_to_rgba_with(renderer, &scene, width, height, |device, queue, encoder, target| {
                 ui.render(device, queue, encoder, target, (width, height), &play.ui, &host, play.map.as_deref());

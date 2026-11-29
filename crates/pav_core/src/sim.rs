@@ -1135,6 +1135,7 @@ impl Sim {
             creature_preview: None,
             creature: None,
             present: self.present().map(std::sync::Arc::new),
+            round: self.play_round().map(std::sync::Arc::new),
         }
     }
 

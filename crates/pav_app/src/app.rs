@@ -3107,6 +3107,20 @@ fn round_frame(
         *scene_name = scene;
         round.built();
     }
+    if let Some((scene, seed)) = out.build_scene {
+        // A hook game's round: its own scene, with the game's own configuration (its build
+        // tunes the movement; the plain `empty` scene a round opens on has none of that).
+        let name = scene.clone();
+        host.exec(move |sim| match pav_core::Sim::new(&scene, seed) {
+            Ok(fresh) => *sim = fresh,
+            Err(e) => {
+                log::error!("round: {e:#}");
+                crate::hub::fail(&format!("the round could not start: {e}"));
+            }
+        });
+        *scene_name = name;
+        round.built();
+    }
     if let (Some(seed), Some(c)) = (out.build_shared, round.coop.as_ref()) {
         c.build(host, seed);
         *scene_name = "level/1".into();

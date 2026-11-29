@@ -360,4 +360,6 @@ pub struct RenderFrame {
     pub creature: Option<crate::creature_preview::CreatureFrame>,
     /// A hook game's camera, UI, drawing, atmosphere and audio (`Game::present`).
     pub present: Option<std::sync::Arc<crate::present::PlayFrame>>,
+    /// A hook game's standing in an AI Hub round (`Game::round`).
+    pub round: Option<std::sync::Arc<crate::games::RoundView>>,
 }
