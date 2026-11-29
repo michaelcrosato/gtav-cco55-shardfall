@@ -90,8 +90,6 @@ pub fn embedded(name: &str) -> Option<&'static [u8]> {
     })
 }
 
-/// Sets egui's fonts for a language: its own script's font first, the others behind egui's.
-/// `get` gives a font's bytes by name (None: not available, skipped). Returns the fonts set.
 /// Faces an app adds to every font set installed here (a game's own UI faces, which fall back
 /// to the language's fonts): set once at start.
 static EXTRA: std::sync::OnceLock<fn(&mut egui::FontDefinitions)> = std::sync::OnceLock::new();
@@ -101,6 +99,8 @@ pub fn set_extra(f: fn(&mut egui::FontDefinitions)) {
     let _ = EXTRA.set(f);
 }
 
+/// Sets egui's fonts for a language: its own script's font first, the others behind egui's.
+/// `get` gives a font's bytes by name (None: not available, skipped). Returns the fonts set.
 pub fn install(ctx: &egui::Context, lang: &str, names: &[String], get: &dyn Fn(&str) -> Option<Vec<u8>>) -> Vec<&'static str> {
     use egui::{FontData, FontDefinitions, FontFamily};
     let mut defs = FontDefinitions::default();

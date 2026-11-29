@@ -12,8 +12,10 @@ pub struct Gpu {
     /// The live bridge keeps this device between requests, even when the human UI opens or
     /// closes a stage through a separate session with no GPU.
     studio_mode: pav_core::prop_preview::StudioMode,
-    /// The UI kit's offscreen renderer for `capture hud=true`, made on first use.
+    /// The UI kit's offscreen renderer for `capture hud=true`, made on first use, and the
+    /// language whose fonts it has.
     ui: Option<pav_kit::Offscreen>,
+    ui_lang: String,
     /// How long the last scene took the view to build (CPU milliseconds).
     pub view_ms: f64,
     /// The `view.atmosphere` of the last scene: a new preset starts without the last one's rain.
@@ -190,6 +192,7 @@ impl Session {
                 builder: ViewBuilder::new(),
                 studio_mode: pav_core::prop_preview::StudioMode::World,
                 ui: None,
+                ui_lang: String::new(),
                 view_ms: 0.0,
                 atmosphere: Default::default(),
                 overlay: None,
@@ -417,8 +420,15 @@ impl Session {
             view_proj: Some(scene.camera.proj * scene.camera.view),
             ..Default::default()
         };
-        let Gpu { headless, renderer, ui, .. } = gpu;
+        let Gpu { headless, renderer, ui, ui_lang, .. } = gpu;
         let ui = ui.get_or_insert_with(|| pav_kit::Offscreen::new(&headless.device, pav_render::capture::OVERLAY_FORMAT));
+        // The language's fonts (Noto for other scripts) behind the kit's faces, as the app has.
+        let lang = pav_core::lines::language();
+        if *ui_lang != lang {
+            pav_ui::fonts::set_extra(pav_kit::add_fonts);
+            pav_ui::fonts::install_embedded(ui.context(), &lang, &[]);
+            *ui_lang = lang;
+        }
         let rgba =
             pav_render::capture::render_to_rgba_with(renderer, &scene, width, height, |device, queue, encoder, target| {
                 ui.render(device, queue, encoder, target, (width, height), &play.ui, &host, play.map.as_deref());
