@@ -2,7 +2,10 @@
 # Lines by id (content/freeway/lines.toml says how ids, blanks and markup are written).
 
 [lines]
+# The engine's round (pav_app::round) shows this while the other players' copies load.
+"session.waiting" = "Waiting for the other players"
 
 [notes]
+"session.waiting" = "Over the game before a 52in1 round starts."
 
 [max]
