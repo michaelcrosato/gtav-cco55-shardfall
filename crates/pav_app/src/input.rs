@@ -621,8 +621,9 @@ impl Input {
                 Err(e) => log::info!("rumble unavailable: {e}"),
             }
         }
+        // In the browser the page's bridge rumbles the pads (a game's rumble was dropped there).
         #[cfg(target_arch = "wasm32")]
-        let _ = (low, high, secs);
+        crate::pad_fx::web_rumble(low, high, (secs.clamp(0.0, 5.0) * 1000.0) as u32);
     }
 
     pub fn key(&mut self, code: KeyCode, state: ElementState) {

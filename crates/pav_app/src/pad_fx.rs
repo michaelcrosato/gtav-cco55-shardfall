@@ -282,6 +282,14 @@ impl PadFx {
     }
 }
 
+/// Rumbles every pad that can, in the browser: the page's bridge plays a `dual-rumble` effect,
+/// which 52in1 scales by the player's vibration setting. (Natively gilrs does it:
+/// `Input::vibrate`.)
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn web_rumble(strong: f32, weak: f32, ms: u32) {
+    js::rumble(strong.clamp(0.0, 1.0) as f64, weak.clamp(0.0, 1.0) as f64, ms);
+}
+
 fn set_light(color: &str) {
     #[cfg(target_arch = "wasm32")]
     js::light(color);
