@@ -435,9 +435,9 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
 | U2 Platform | ✔ | Create + Options (52in1's bar) masked until both are released: lifting Create first no longer presses Options, i.e. the pause menu (`efb31e1`, a test); the touchpad's press reaches the game's pad state (the map); upstream's any-pad remap is in the shared page shell; `pad_fx` stays off for hook games (the game's own rumble) |
 | A5 Builds | ✔ | From a worktree at `23d76c7` (the merge, its fixes, E15): the web page (14.8 MB; wasm 37.5 MB, 11.0 MB gzipped) passes `web-check.mjs` on SwiftShader: desktop boots in 2.2 s, the title at 168 s, the attract loop after its idle at 804 s, Space back to the title (958 s in all); phone (844×390, touch) goes straight into the attract loop, a tap leaves it playing (`attract: a touch; the loop plays on`), the dock fight next; no panic (`out/u1/web-desktop/`, `web-mobile/`, looked at). The Windows build (`scripts/build-windows.sh`, 16 min cold) boots under Wine: `shardfall.exe` (`scripts/smoke-windows.sh`) and `grand_theft_freeway.exe`, which reaches the title at 3.3 s and the attract loop at 13 s (`out/u1/smoke-gtf/screen.png`, looked at) |
 | A6 Languages | ✔ | The line book (`gtf_game::lines`, `content/freeway/lines*.toml`, data lines from each module, the UI kit's own words): 842 lines, 24,397 characters of English (the brief's budget near 30,000; the hub holds at 50,000), every one by id with notes and `max` widths. Every player-facing string goes through it (four agents by area, then a check: `every_line_the_code_names_is_in_the_book`). `scripts/gtf-shots.sh` in `en-XA`, `zh-XC` and `ar-XB` (60 screens each, `out/u3/shots*-*/`, looked at as sheets): `en-XA` shows no plain English but names, words painted in the world and the developer's UI gallery; `zh-XC` draws every line in Noto (no boxes) and wraps inside its boxes (fixed: lines broke only at spaces); `ar-XB` runs right to left, right-aligned in its boxes, numbers the right way round (fixed: a line split across two fonts turned them round). The page carries the `game-lines` block (`html lang="en"`), the nine Noto fonts and the emblem: 19.9 MB before the translations, `<meta charset>` at byte 40 |
-| A7 Sessions | | |
-| A8 Moments | | |
-| A9 Settings and controller | | |
+| A7 Sessions | ✔ | E15 in the engine (`23d76c7`; the starter game's `tests/rounds.rs`, 4 tests) and the game's rounds (`crates/gtf_game/src/session.rs`, `tests/session.rs`): parallel and ghost score the cash a round earns from empty pockets, the seat's crook kept for the round (`f73ce1d`), the activities offered (`920f50d`). 52in1's own `scripts/hub-check.mjs` on the page (a scratch copy of the 52in1 checkout, SwiftShader): **all 11 cases pass** — parallel 1 and 2 players, 2 with the host leaving; ghost 2, 3 and 4, 3 with the host leaving; moments 1 and 2, 2 with the host leaving; every case at 150 ± 50 ms and 5% loss; and the page on its own (`out/u5/harness/hub-check.log`, `.json`). The harness at 4 players on that network: parallel and moments pass every check (`out/u5/harness/parallel-4.log`, `moments-4.log`); `ready()` 2.2 s after `hello` with one copy, all four ready by 6.2 s. Real sessions, `scripts/hub_session.mjs` with two players through 52in1's own session page (`--page`/`--slug`, `ce6f47b`): parallel, ghost and moments on the local transport and ghost over the WebRTC mesh all play to the hub's results (ghost ~150 messages and 110 KB a seat each way; parallel and moments send nothing; `out/u5/session/hub_session.json`, the screenshots looked at). Its one game error, a pointer-lock request rejected after a slow frame, is fixed (`67cffed`); the other console lines are the hub page reaching hosts this sandbox blocks. Outside a session the page plays as before (hub-check's "on its own"; the browser check) |
+| A8 Moments | ✔ | Six tagged moments with five verbs (jump ×2, escape, park, defeat, race), each a short mission (`content/freeway/missions/mo_*.toml`); `tests/session.rs` checks the page's list is `session::MOMENTS` and that the bot clears each inside its time and doing nothing fails it (seeds 1–5 at U4: pier-ramp 8.3 s of 20, freeway-gap 6.7/20, lose-the-cops about 20.5/45, repo-run 11–19/40, dock-shootout 7–12/40, pretzel-sprint 26.3/45; re-run at the end, below). The harness passes moments with 1, 2 and 4 players, and with the host leaving |
+| A9 Settings and controller | ✔ | `AIHubSettings` music and effects multiply the game's music and loops (`hub::volumes`, its test; `4701266`); hub-check `--settings` finds `AIHubSettings` with a DualSense connected, hears the player turn music and effects down, and sees no errors. The DualSense extras: the light bar and adaptive triggers asked as `AppRequests::pad` (`dualsense.rs`, its test) and sent only as the player allows (`pad_fx` test `a_hook_games_extras_go_only_where_the_player_allows`); haptics are the game's rumbles, reaching the browser's pads (`bbb109f`); the touchpad's press opens the map (U2). Every screen works on a pad (the game is controller-first: M-phase D-rows; the gallery and the pause menu driven with `input press=`). **Known limit:** `--settings`'s timed parts fail on SwiftShader (its screenshots time out at 30 s while the page compiles its shaders, and on the wall the game has not drawn or read the pad within the check's ~9 s), in two runs; nothing there is a game error (`out/u5/harness/hub-check-settings*.log`) |
 | A10 Package | | |
 | A11 Docs | | |
 | A12 Delivery | | |
@@ -929,8 +929,40 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
   at the wheel (the throttle), L2 firmly (the brake), and R2 takes 52in1's `weapon` effect with a
   gun in hand; menus let both go. They go through 52in1 only and only while the player allows
   each; haptics are the game's rumbles and the touchpad's press is the map.
+- 2026-11-29 (session 6) — **A round keeps the seat's crook and starts with empty pockets.**
+  Switching was open, and each crook keeps a wallet: a switch to Mack scored $2,150 never earned.
+  With pockets empty the HUD's cash is the score; the hospital's bill is $250 or what the player
+  has (no debt), in the story too.
+- 2026-11-29 (session 6) — **The page ships without `wasm-opt`.** Ubuntu's binaryen 108 wrote
+  modules Chromium rejects (`--all-features`), then, with `--detect-features`, pointed
+  wasm-bindgen's externref export at the function table, so the page failed as it started. A
+  newer binaryen downloaded from its releases was not run (this session's permissions refused
+  running a downloaded binary). The page is 19.9 MB (11.0 MB gzipped) inside 25 MiB, and
+  `ready()` comes 2.2 s after `hello` on SwiftShader, so nothing needs it; `build-web.sh` refuses
+  `--wasm-opt` with binaryen 108.
+- 2026-11-29 (session 6) — **The covers are taken by the game itself** (`gtf capture`, the same
+  game and renderer, with the moments' bots driving), not from the page in SwiftShader: the
+  browser could only catch a moment's opening seconds with nobody at the controls, in fifteen
+  minutes. 0: the title screen; 1: the Freeway Gap jump in the air; 2: the Pretzel sprint.
+- 2026-11-29 (session 6) — **Right-to-left text is lifted onto the kit's baseline** (egui sets a
+  row's baseline by its family's first font; Noto Sans Arabic's ascent is 1.37 em, Barlow's
+  1.0): every Arabic line had sat 0.37 em low, its labels on their bars.
+- 2026-11-29 (session 6) — **The browser asks for the pointer lock inside the click.** A frame
+  later can be after Chrome's transient activation ends on a slow GPU (seconds a frame), which a
+  real two-player session showed as a page error.
+- 2026-11-29 (session 6) — **hub-check `--settings` is recorded, not chased.** Its parts that
+  wait on the page (screenshots within 30 s, the pad read within ~9 s of the frame loading)
+  fail on SwiftShader in two runs; what it reads without waiting passes (`AIHubSettings` with a
+  DualSense, the volumes heard, no errors). The standard hub-check passes every case.
 
 ## Open issues
+- **52in1 (2026-11-29):** hub-check `--settings` fails on SwiftShader on its timed parts (its
+  screenshots and its controller window come before the page has drawn; Decisions); the page
+  ships without `wasm-opt` (binaryen 108); a newer binaryen and a GPU run of `--settings` are
+  for a machine that has them.
+- **Small things seen while making the covers:** shell casings are dark cubes, and one passing
+  the lens reads as a big black square (a moment's hold can freeze one there); the freighter
+  reference view puts the player in the water (a developer still, its help tip says so).
 - **The evasion bot is sensitive to the order of events:** one extra random draw elsewhere
   reshuffled the chases and the 3★ test fell to 0 of 5 (the getaway car boxed in by cars pulled
   over for the sirens, then shot at). It passes as committed; a sturdier unstick (shove through,
@@ -1229,7 +1261,8 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
     - Today's page fails 52in1's catalogue checker with 10 errors: `<meta charset>` at byte
       1,958, no `hub:` tags, the icon `data:,`.
 
-- 2026-11-29 — The engine update (U1–U4 so far, `UPDATE_PLAN.md`), decided without escalating:
+- 2026-11-29 — The engine update and the 52in1 release (U0–U6, `UPDATE_PLAN.md`), decided
+  without escalating:
   - **Upstream's gearbox tests** (kept by the merge) assumed upstream's torque gearbox; under
     vehicles v2 the brake pedal reverses once stopped and reverse has half the push, so two tests
     lift the brake before the stop and back up for longer. The car model is unchanged.
@@ -1250,5 +1283,15 @@ Started 2026-11-28 (session 6). 52in1 read at `68fe5d2` (`lib/hub/`, `scripts/hu
     replays, rewind, reset and the tools work unchanged; ghosts are tinted copies of the objects
     the game names (a hero, a car), so no new view type was needed. The starter game is E15's
     second implementation and its tests.
-  - **`wasm-opt -Oz` is opt-in** (`build-web.sh --wasm-opt`): 37.5 → 28.5 MB raw but only 11.0 →
-    10.2 MB gzipped, for eight minutes of build; the 52in1 package and `dist/` use it.
+  - **`wasm-opt -Oz` stays opt-in and unused**: binaryen 108 broke the page twice (Decisions);
+    the page ships at 19.9 MB.
+  - **U5's checks, in order:** the harness by hand at 1 player found the broken `wasm-opt` page;
+    52in1's `hub-check.mjs` passed its 11 cases; `hub_session.mjs` (given `--page`/`--slug`)
+    played four real two-player rounds and found the pointer-lock page error; the harness at 4
+    players passed parallel and moments; `--settings` failed only on SwiftShader's timing; the
+    browser check passed its three sizes (its own language match fixed); the checker passed the
+    package against the 3,236 games on the wall.
+  - **Polish on the way:** the FPS readout off by default; the attract loop's caption card
+    shown; the phone without its holder in Contacts; Paloma Customs named from the book;
+    Arabic on the kit's baseline; a round's crook kept and pockets emptied; the hospital bill
+    capped; the activities offered in a round; the covers taken by the game with its bots.
