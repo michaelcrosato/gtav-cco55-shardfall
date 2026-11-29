@@ -473,9 +473,12 @@ impl Freeway {
                         } else {
                             // A step that fails on more heat: an easy drive, nothing to see here.
                             let quiet = step.fail.iter().any(|f| matches!(f.when, When::HeatOver(_)));
+                            // A 52in1 moment runs against the clock: in a hurry, as in a race.
+                            let moment = self.session.as_ref().is_some_and(|s| s.moment().is_some());
                             let desire = match step.kind {
                                 Race => 1.25,
                                 _ if quiet => 0.85,
+                                _ if moment => 1.25,
                                 _ => 0.95,
                             };
                             self.bot_drive_to(b, dest, desire, then);

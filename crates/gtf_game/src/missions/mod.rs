@@ -39,6 +39,13 @@ pub const FILES: &[(&str, &str)] = &[
     ("act_pretzel_run", include_str!("../../../../content/freeway/missions/act_pretzel_run.toml")),
     ("act_holdup_gas", include_str!("../../../../content/freeway/missions/act_holdup_gas.toml")),
     ("act_holdup_grind", include_str!("../../../../content/freeway/missions/act_holdup_grind.toml")),
+    // 52in1's moments (crate::session::MOMENTS): short missions opened straight into.
+    ("mo_pier_ramp", include_str!("../../../../content/freeway/missions/mo_pier_ramp.toml")),
+    ("mo_freeway_gap", include_str!("../../../../content/freeway/missions/mo_freeway_gap.toml")),
+    ("mo_lose_the_cops", include_str!("../../../../content/freeway/missions/mo_lose_the_cops.toml")),
+    ("mo_repo_run", include_str!("../../../../content/freeway/missions/mo_repo_run.toml")),
+    ("mo_dock_shootout", include_str!("../../../../content/freeway/missions/mo_dock_shootout.toml")),
+    ("mo_pretzel_sprint", include_str!("../../../../content/freeway/missions/mo_pretzel_sprint.toml")),
 ];
 
 fn yes() -> bool {
@@ -218,7 +225,8 @@ pub struct SpawnDef {
     /// What it does (see [`Act`]).
     #[serde(default)]
     pub behaviour: Option<String>,
-    /// For a vehicle: the actor (a person spawned with it) at the wheel.
+    /// For a vehicle: the actor (a person spawned with it) at the wheel, or `player` (the
+    /// player starts at its wheel: a 52in1 moment opened straight into a drive).
     #[serde(default)]
     pub driver: Option<String>,
     /// Made by a `spawn` action later, not at the start.
@@ -421,6 +429,9 @@ pub enum Action {
     Search(bool),
     /// The share of the usual moving traffic (1: all of it) until the mission ends.
     Traffic(f32),
+    /// Moving traffic within this many metres of the player taken away at once (a race's
+    /// street at its start: cars already there would otherwise stay until out of sight).
+    ClearTraffic(f32),
     Flag(String),
     Unflag(String),
     /// Kept after the mission (the heist approach).
@@ -803,7 +814,9 @@ pub fn validate(d: &MissionDef, text: &str, city: &pav_world::City) -> Vec<Strin
             errs.push(format!("{file}:{at}: no actor '{id}'"));
         }
     };
-    if !(d.activity && d.protagonist.is_empty()) && !protagonist(&d.protagonist) {
+    // An activity, or a 52in1 moment (`mo_*`: whoever the seat plays), may name no one.
+    let anyone = d.activity || d.key.starts_with("mo_");
+    if !(anyone && d.protagonist.is_empty()) && !protagonist(&d.protagonist) {
         errs.push(format!("{file}:1: no protagonist '{}'", d.protagonist));
     }
     if d.step.is_empty() {
@@ -878,7 +891,10 @@ pub fn validate(d: &MissionDef, text: &str, city: &pav_world::City) -> Vec<Strin
             anchor(&a, &mut errs, at);
         }
         if let Some(dr) = &s.driver {
-            actor(dr, &mut errs, at);
+            // (`player`: the player starts at the wheel.)
+            if dr != "player" {
+                actor(dr, &mut errs, at);
+            }
             if s.vehicle.is_none() {
                 errs.push(format!("{file}:{at}: only a vehicle has a driver"));
             }

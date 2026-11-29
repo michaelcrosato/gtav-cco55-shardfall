@@ -187,6 +187,8 @@ pub struct Ctx<'a> {
     pub game: GameMenu,
     /// The pause map's blips while it is open (its cursor snaps to them).
     pub blips: Vec<Blip>,
+    /// A 52in1 round: the hub runs the session, so no pause menu (its map, saves and quitting).
+    pub round: bool,
 }
 
 /// What the pause menu's Game tab offers: Restart Checkpoint and Quit Mission on a mission, Save
@@ -416,6 +418,7 @@ impl Front {
             }
             // (The loop and the cards are the game's: `attract.rs`, `cards.rs`.)
             Page::Attract | Page::Loading => {}
+            Page::Play if ctx.round => {}
             Page::Play => {
                 if pressed(input, pad::START) {
                     self.go(Page::Pause, now);

@@ -51,6 +51,7 @@ pub mod police;
 pub mod progress;
 pub mod protagonists;
 pub mod radio;
+pub mod session;
 pub mod settings;
 pub mod shops;
 pub mod struck;
@@ -173,6 +174,9 @@ fn ride(sim: &Sim, car: EntityId) -> Option<camera::Ride> {
 /// The game's state (everything that changes during play lives here or in entities).
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Freeway {
+    /// A 52in1 round (`freeway/round/…`, `freeway/moment/…`): its score and stats.
+    #[serde(default)]
+    pub session: Option<session::Session>,
     /// The sub-scene this run was built for (`roam`, `dev`, `attract`, `gallery`; empty = the
     /// frontend).
     pub mode: String,
@@ -352,10 +356,19 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
         Some(name) => Some(views::find(name)?),
         None => None,
     };
-    // `freeway/mission/<key>`: straight into a mission, in its district.
-    let mission = match mode.strip_prefix("mission/") {
-        Some(key) => Some(missions::get(key)?),
-        None => None,
+    // `freeway/mission/<key>`: straight into a mission, in its district; `freeway/moment/<id>`:
+    // a 52in1 moment, the short mission that plays it.
+    let round = pav_core::games::RoundScene::parse(&mode);
+    let mission = match (mode.strip_prefix("mission/"), &round) {
+        (Some(key), _) => Some(missions::get(key)?),
+        (None, Some(pav_core::games::RoundScene::Moment { id })) => {
+            let m = session::moment(id).ok_or_else(|| {
+                let ids: Vec<&str> = session::MOMENTS.iter().map(|m| m.id).collect();
+                anyhow::anyhow!("no moment '{id}' (moments: {})", ids.join(", "))
+            })?;
+            Some(missions::get(m.mission)?)
+        }
+        _ => None,
     };
     let dev = mode == "dev" || mission.as_ref().is_some_and(|m| m.district == "dev");
     let city = match &view {
@@ -370,6 +383,11 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
                 .and_then(|a| anchor::Anchor::parse(a).ok())
                 .and_then(|a| anchor::point(&paloma, &a))
                 .map_or(world::flat(world::SPAWN), world::flat);
+            // A round starts where its seed says (the same on every copy).
+            let start = match &round {
+                Some(pav_core::games::RoundScene::Round { .. }) => session::round_start(sim.state.seed),
+                _ => start,
+            };
             world::build_scene(sim, paloma, start, &[])?
         }
     };
@@ -377,7 +395,7 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
     let mut front = Front::default();
     front.page = match mode.as_str() {
         "roam" | "dev" | "tour" => Page::Play,
-        _ if view.is_some() || mission.is_some() => Page::Play,
+        _ if view.is_some() || mission.is_some() || round.is_some() => Page::Play,
         "gallery" => {
             front.back = Page::Title;
             Page::Gallery
@@ -400,6 +418,7 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
         sky.set_weather(&world, v.weather.as_deref().unwrap_or("clear"), true)?;
     }
     let mut game = Freeway {
+        session: None,
         mode,
         time: 0.0,
         ui_time: 0.0,
@@ -481,6 +500,18 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
     if let Some(m) = &mission {
         game.start_mission(sim, &m.key, false, true, &mut Vec::new())?;
     }
+    let scene = game.mode.clone();
+    match &round {
+        Some(pav_core::games::RoundScene::Round { seat, .. }) => {
+            game.session = Some(session::start_round(&mut game, sim, &scene, *seat));
+        }
+        Some(pav_core::games::RoundScene::Moment { .. }) => {
+            game.session = Some(session::Session::for_moment(scene, game.money));
+            // Straight into play: no title card eating the moment's seconds.
+            game.skip_intro(sim);
+        }
+        None => {}
+    }
     // `freeway/attract`: the loop at once (any input leaves it for the title).
     if game.mode == "attract" {
         game.attract_start(sim, false);
@@ -490,6 +521,16 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
 }
 
 impl Freeway {
+    /// Free roam's objective: a 52in1 round's goal, else the city to explore (with the weapon
+    /// wheel's hint on foot).
+    fn roam_objective(&self, wheel: bool) -> String {
+        match self.session.as_ref().and_then(|s| s.scene()) {
+            Some(pav_core::games::RoundScene::Round { .. }) => tr!("session.objective"),
+            _ if wheel => tr!("hud.objective.explore_wheel"),
+            _ => tr!("hud.objective.explore"),
+        }
+    }
+
     /// Money in (positive) or out, shown beside the cash for a while.
     pub(crate) fn pay(&mut self, delta: i64) {
         self.money += delta;
@@ -1323,6 +1364,7 @@ impl Game for Freeway {
             now: self.ui_time,
             game,
             blips,
+            round: self.session.is_some(),
         };
         let mut sounds = Vec::new();
         match self.front.step(input, &mut ctx, real, &mut sounds) {
@@ -1430,6 +1472,10 @@ impl Game for Freeway {
 
     fn post(&mut self, sim: &mut Sim, dt: f32, events: &mut Vec<SimEvent>) {
         self.time += dt;
+        if let Some(mut s) = self.session.take() {
+            s.tick(self, sim);
+            self.session = Some(s);
+        }
         // The camera's shake dies away in a fraction of a second.
         self.shake *= (-6.0 * dt).exp();
         if self.shake < 0.01 {
@@ -1604,7 +1650,7 @@ impl Game for Freeway {
         if let Some(o) = self.street_outcome() {
             return o;
         }
-        if !self.mode.starts_with("mission/") {
+        if !self.mode.starts_with("mission/") && !self.mode.starts_with("moment/") {
             return Outcome::Playing;
         }
         if self.missions.passed > 0 {
@@ -1618,6 +1664,12 @@ impl Game for Freeway {
 
     fn legacy_controls(&self) -> bool {
         false
+    }
+
+    /// A 52in1 round's standing (`session`): the cash it earned, the stats, a moment's outcome,
+    /// and the crook or car the other players see.
+    fn round(&self, sim: &Sim) -> Option<pav_core::games::RoundView> {
+        self.session.as_ref().map(|s| s.view(self, sim))
     }
 
     fn vehicles(&mut self, _sim: &mut Sim, _dt: f32) -> BTreeMap<EntityId, pav_core::vehicle::VehicleInput> {
@@ -1718,6 +1770,15 @@ impl Game for Freeway {
                     .and_then(|w| self.combat.crosshair(&w, self.combat.aiming, false)),
             });
             let mut hud = hud;
+            // A 52in1 round: its goal on foot (the car's and the law's objectives follow).
+            if self
+                .session
+                .as_ref()
+                .and_then(|s| s.scene())
+                .is_some_and(|r| matches!(r, pav_core::games::RoundScene::Round { .. }))
+            {
+                hud.objective = Some(self.roam_objective(true));
+            }
             let mut prompts = prompts;
             let mut markers = Vec::new();
             // The law on the HUD: stars (flashing while searching), police blips, and the search
@@ -1775,7 +1836,7 @@ impl Game for Freeway {
                     }
                     hud.weapon = None;
                     hud.crosshair = None;
-                    hud.objective = Some(tr!("hud.objective.explore"));
+                    hud.objective = Some(self.roam_objective(false));
                     let def = rdef.as_ref();
                     let card = def.and_then(|d| self.radio.card(d, self.radio.clock));
                     // The car's card on getting in and tuning (4 s), again as a song begins; the

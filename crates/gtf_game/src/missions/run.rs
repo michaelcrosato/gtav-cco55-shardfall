@@ -369,6 +369,16 @@ impl Freeway {
         // The driver at the wheel (a checkpoint puts its own people back in their seats). One
         // still waiting for the ground with the vehicle is made now, in its seat: woken apart,
         // it would stand beside a vehicle no one drives.
+        // `driver = "player"`: the player starts at the wheel (a 52in1 moment opened straight
+        // into a drive).
+        if s.driver.as_deref() == Some("player")
+            && let Some(pid) = sim.state.player
+        {
+            if self.drive.seat(sim, pid, id) {
+                self.after_deeds(sim, &[crate::drive::Deed::Entered { car: id }]);
+            }
+            return;
+        }
         if let Some(dr) = &s.driver
             && saved.is_none()
         {
@@ -481,6 +491,10 @@ impl Freeway {
             }
             Action::Search(false) => {}
             Action::Traffic(k) => self.traffic.thin = Some(k.clamp(0.0, 1.0)),
+            Action::ClearTraffic(r) => {
+                let at = Self::feet(sim);
+                self.traffic.clear_near(sim, at, *r);
+            }
             Action::Flag(f) => {
                 run.flags.insert(f.clone());
             }
@@ -721,6 +735,18 @@ impl Freeway {
 
     /// The step `run.step` begins: its actions, its tip, who may be switched to, the behaviours
     /// it sets going.
+    /// Past the title card at once, into the first step (a 52in1 moment: its seconds are play).
+    pub(crate) fn skip_intro(&mut self, sim: &mut Sim) {
+        let Some(mut run) = self.missions.run.take() else { return };
+        if matches!(run.phase, Phase::Intro { .. })
+            && let Ok(def) = super::get(&run.key)
+        {
+            run.phase = Phase::Play;
+            self.start_step(sim, &def, &mut run, &mut Vec::new());
+        }
+        self.missions.run = Some(run);
+    }
+
     fn start_step(&mut self, sim: &mut Sim, def: &MissionDef, run: &mut Run, events: &mut Vec<SimEvent>) {
         let Some(step) = def.step.get(run.step).cloned() else { return };
         run.t = 0.0;
