@@ -4,17 +4,20 @@
 # reference view in content/freeway/views.toml, and live moments (on foot, driving, three stars,
 # a mission, the gun store, the phone, the pause menu's tabs). Every scene loads with seed 1.
 #
-#   scripts/gtf-shots.sh OUT_DIR [GTF]      # GTF defaults to target/release/gtf
+#   scripts/gtf-shots.sh OUT_DIR [GTF] [LANG]   # GTF defaults to target/release/gtf; LANG shows
+#                                               # every screen in a language (en-XA, zh-XC, ar-XB)
 #
 # Out: OUT_DIR/*.png (960 x 540) and OUT_DIR/shots.log (the REPL's replies).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=${1:?usage: scripts/gtf-shots.sh OUT_DIR [GTF]}
+out=${1:?usage: scripts/gtf-shots.sh OUT_DIR [GTF] [LANG]}
 gtf=${2:-target/release/gtf}
+lang=${3:-}
 mkdir -p "$out"
 shot() { echo "capture hud=true width=960 height=540 out=$out/$1.png"; }
 views=$(sed -n 's/^name = "\(.*\)"/\1/p' content/freeway/views.toml)
 {
+	[[ -n $lang ]] && echo "lines lang=$lang"
 	# The UI gallery: ten pages, R1 to the next.
 	echo "load scene=freeway/gallery seed=1"
 	echo "step ticks=20"
