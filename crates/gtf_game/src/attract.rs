@@ -7,8 +7,10 @@
 //! comes back as it stood (its save, kept on the way in). A vignette whose bot stalls ends early
 //! and counts as an anomaly (`status` → `attract`, the attract soak).
 //!
-//! Touch screens never leave the loop: the only thing drawn over the world is the gear (the
-//! host draws it), which opens a small overlay (sound, graphics, the frame-rate readout, About).
+//! A touch screen without controls (`host.platform … touch` without `controls`) never leaves the
+//! loop: the only thing drawn over the world is the gear (the host draws it), which opens a small
+//! overlay (sound, graphics, the frame-rate readout, About). With the host's on-screen controller
+//! a touch screen plays like any device, and a touch ends the loop.
 
 use std::sync::{Arc, Mutex};
 
@@ -199,7 +201,7 @@ pub fn def() -> Result<Arc<AttractDef>> {
 pub struct Attract {
     /// Playing itself.
     pub on: bool,
-    /// Never leaves (touch screens).
+    /// Never leaves (a touch screen without controls).
     pub kiosk: bool,
     /// This loop's order (vignette indices) and where in it.
     pub order: Vec<usize>,

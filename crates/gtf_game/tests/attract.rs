@@ -1,7 +1,8 @@
 //! M8: the attract loop (PLAN.md §5.8, §7.8): every vignette starts, plays and ends without
 //! stalling; the loop's order is the same for a seed and shuffles between seeds; any input
-//! leaves it for the title at once (doing nothing else there) with the game as it stood; touch
-//! screens never leave it; and it does not grow the world.
+//! leaves it for the title at once (doing nothing else there) with the game as it stood; a touch
+//! screen without controls never leaves it, one with the on-screen controller plays; and it does
+//! not grow the world.
 
 use gtf_game::Freeway;
 use gtf_game::frontend::Page;
@@ -93,6 +94,25 @@ fn ten_idle_seconds_on_a_menu_start_it() {
     assert_eq!(game(&s).front.page, Page::Attract, "ten seconds on the main menu");
     s.step(&press(pad::START));
     assert_eq!(game(&s).front.page, Page::Title);
+}
+
+/// A touch screen with the host's on-screen controller (`host.platform … touch controls`) plays
+/// as a controller does: the title waits, the loop starts after ten idle seconds, and a touch
+/// (or a press of an on-screen button) ends it.
+#[test]
+fn a_touch_screen_with_controls_plays_the_game() {
+    let mut s = sim("freeway", 1);
+    s.step(&cmd("host.platform web touch controls"));
+    idle(&mut s, 3.0);
+    assert!(game(&s).touch && game(&s).touch_controls);
+    assert_eq!(game(&s).front.page, Page::Title, "the title, not the loop");
+    s.step(&press(pad::SOUTH));
+    assert_eq!(game(&s).front.page, Page::Main, "the on-screen Cross opens the menu");
+    idle(&mut s, 10.5);
+    assert_eq!(game(&s).front.page, Page::Attract, "ten idle seconds on a menu, as anywhere");
+    assert!(!game(&s).attract.kiosk);
+    s.step(&InputFrame { activity: true, ..Default::default() });
+    assert_eq!(game(&s).front.page, Page::Title, "a touch ends it");
 }
 
 #[test]

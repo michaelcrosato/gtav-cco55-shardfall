@@ -10,7 +10,7 @@ pub fn app_config() -> pav_app::AppConfig {
         title: "Grand Theft Freeway-BX",
         stem: "grand_theft_freeway",
         default_scene: gtf_game::KEY,
-        touch: pav_app::TouchMode::AttractOnly,
+        touch: pav_app::TouchMode::Pad,
         dev_keys: cfg!(debug_assertions),
         sound_bank: Some(SOUNDS),
         // The game opens on its own title, not the engine's plaza.
