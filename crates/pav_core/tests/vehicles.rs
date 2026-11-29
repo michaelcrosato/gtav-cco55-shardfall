@@ -185,25 +185,38 @@ fn the_gears_climb_with_speed_and_come_back_down() {
     let gears: Vec<i8> = up.iter().map(|s| s.0).filter(|g| *g > 0).collect();
     assert!(gears.windows(2).all(|w| w[1] >= w[0]), "up in order: {up:?}");
     assert!(gears.last().copied().unwrap_or(0) >= 4, "into the top gears: {up:?}");
-    // Braking (and nothing more) brings it back down in order, to a stop.
-    let down = shifts(&mut sim, 300, &hold(Vec2::ZERO, buttons::CROUCH));
+    // Braking brings it back down in order. The same pedal reverses once the car is (nearly)
+    // stopped, so the foot comes off just before; engine braking and the tyres stop it.
+    let mut down = Vec::new();
+    for _ in 0..300 {
+        if speed(&sim, "car") < 1.5 {
+            break;
+        }
+        down.extend(shifts(&mut sim, 1, &hold(Vec2::ZERO, buttons::CROUCH)));
+    }
+    down.extend(shifts(&mut sim, 240, &InputFrame::default()));
     let gears: Vec<i8> = down.iter().map(|s| s.0).collect();
     assert!(gears.windows(2).all(|w| w[1] <= w[0]), "down in order: {down:?}");
-    assert!(speed(&sim, "car") < 0.5, "stopped");
+    assert!(gears.len() >= 3, "through the gears: {down:?}");
+    assert!(speed(&sim, "car") < 0.5, "stopped at {}", speed(&sim, "car"));
 }
 
 #[test]
 fn backing_up_selects_reverse() {
     let mut sim = strip();
-    // Pull back from rest (south, behind the car): reverse, and the car backs up.
+    // Pull back from rest (south, behind the car): reverse, and the car backs up (reverse has
+    // half the engine's push, `REVERSE` in `vehicle/car.rs`).
     let z = sim.state.entities.find("car").unwrap().pos.z;
-    let back = shifts(&mut sim, 90, &hold(Vec2::new(0.0, 1.0), 0));
+    let back = shifts(&mut sim, 150, &hold(Vec2::new(0.0, 1.0), 0));
     assert_eq!(back.first().map(|s| s.0), Some(-1), "into reverse: {back:?}");
     assert_eq!(gear(&sim), -1);
-    assert!(sim.state.entities.find("car").unwrap().pos.z - z > 2.0, "backed up");
+    let moved = sim.state.entities.find("car").unwrap().pos.z - z;
+    assert!(moved > 2.0, "backed up {moved} m");
     // Push ahead again: first gear (the car brakes, stops and drives off forward).
-    let ahead = shifts(&mut sim, 90, &hold(Vec2::new(0.0, -1.0), 0));
-    assert_eq!(ahead.first().map(|s| s.0), Some(1), "out of reverse: {ahead:?}");
+    let ahead = shifts(&mut sim, 150, &hold(Vec2::new(0.0, -1.0), 0));
+    let gears: Vec<i8> = ahead.iter().map(|s| s.0).filter(|g| *g != 0).collect();
+    assert_eq!(gears.first(), Some(&1), "out of reverse: {ahead:?}");
+    assert!(gear(&sim) >= 1, "driving forward: {ahead:?}");
 }
 
 #[test]
