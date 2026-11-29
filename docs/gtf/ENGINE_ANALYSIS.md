@@ -131,7 +131,9 @@ each to be re-cut on upstream's current code:
    volumes for hook games (`4701266`), the rumble in the browser (`bbb109f`) and
    `hub_session.mjs --page --slug` (`ce6f47b`).
 4. The catalogue fix (`aabc6ab`), and the page latching a pad press between two slow frames
-   (`c303b74`): with it 52in1's `hub-check --settings` passes on a software GPU.
+   (`c303b74`): with it 52in1's `hub-check --settings` passes on a software GPU. And
+   `build-web.sh --no-names` (`0b4e9b7`), the wasm without its function names: 0.9 MB off a page,
+   room for a game's translations (each language repeats the line book's ids).
 5. `Gfx::software`, Auto → Low quality on a software GPU and the `?perf=1` line (M9 commits),
    now a tenth of a megapixel without outlines there (`2dbbf2a`).
 6. The gamma-correct capture overlay (`OVERLAY_FORMAT`).
