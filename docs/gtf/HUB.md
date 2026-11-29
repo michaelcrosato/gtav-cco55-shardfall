@@ -126,6 +126,36 @@ in an Arabic line on the face itself. Check a language with
 `radio freeway_fm` then `radio seek end` (a DJ's break) or `radio spnn` then `radio seek 13` in
 `gtf repl`, and in the browser with `?lang=CODE`.
 
+## Phones and tablets
+A touch screen plays the game with the on-screen controller (`pav_kit::touch_pad`,
+`TouchMode::Pad`; PLAN.md §5.8). Every button the game reads is on the screen, with the glyph
+its prompts use:
+- the face buttons bottom right, with R1, R2 and R3 above them;
+- the D-pad on the left, with L1, L2 and L3 above it;
+- Options and the touchpad's press (the map) top right.
+
+A thumb on the left half of the screen is the left stick (walk, steer). On the right half it is
+the camera. A tap on a menu row or a phone tile picks it, and a tap anywhere starts from the
+title. The page's head says so: `hub:tags` has `touch` (plays by touch alone), and
+`hub:controls` ends "gamepad or touch to play". So the wall offers the game to phone players,
+and game nights deal it to them.
+
+Sideways (the way to play), the HUD keeps between the thumbs:
+- the minimap sits right of the left stick;
+- the vehicle card, the prompts and the crook's phone sit left of the face buttons;
+- the tip box sits right of the L buttons;
+- a page (the pause menu) sits between the two thumbs' buttons;
+- the menus' hint bar sits centred along the bottom.
+
+Upright, the pad has the bottom of the screen, and pages, the HUD and the title's prompt lay out
+above it. The minimap is smaller, in the top left, and the kit is sized by the screen's width.
+
+Check it without a phone:
+- `gtf capture hud=true touch=true width=780 height=360` (and `width=360 height=780`) draws the
+  pad over the game's UI natively.
+- An emulated phone in headless Chromium plays the page with real touch events: title, New
+  Game, the intro cards, walking, the camera, pause and back.
+
 ## Testing
 All of these run on SwiftShader (headless Chromium) on a machine without a GPU.
 
@@ -163,8 +193,7 @@ closing in on the Kaze, from a still camera ahead of it (the game's `photo` comm
 every cover before handing it in.
 
 The package is handed over, not committed. It went onto the wall on 2026-11-29 at the owner's
-word (52in1 `3ef2a077`); a new build goes on the same way, in a 52in1 session, by 52in1's own
-CLAUDE.md (its PATCH-NOTES line, `pnpm test` on Node 24, a push to its `main`, which deploys):
+word (52in1 `3ef2a077`), brought in with 52in1's import:
 
 ```bash
 pnpm ingest PATH/TO/package --dry-run
@@ -172,3 +201,29 @@ pnpm ingest PATH/TO/package
 node scripts/translate.mjs --games games/Grand-Theft-Freeway-BX.html --model claude-sonnet-5-5
 node scripts/translate.mjs --catalogue grand-theft-freeway-bx --model claude-sonnet-5-5
 ```
+
+**A new build can't come in that way.** The import never overwrites: it would add the build as a
+second game (`Grand-Theft-Freeway-BX-2.html`). So a new build goes on in place, in a 52in1 session,
+by 52in1's own CLAUDE.md: its PATCH-NOTES line, `pnpm test` on Node 24, and a push to its `main`,
+which deploys. The steps, as for the build of 2026-11-29 afternoon:
+
+1. **The translations come along.** The new page gets the wall page's `game-translations` block,
+   keeping each line whose English is unchanged. 52in1's `scripts/lib/languages.mjs` has
+   `gameBlocks` and `withTranslations` for this. The new page then replaces
+   `games/Grand-Theft-Freeway-BX.html`, which keeps the game's slug, votes, plays and date.
+2. **Any new or changed line is translated:**
+   `node scripts/translate.mjs --games games/Grand-Theft-Freeway-BX.html --model claude-sonnet-5-5 --effort medium`.
+3. **Then the catalogue's changed text** (`hub:controls`, the description, the session words):
+   `node scripts/scan.mjs`, then
+   `node scripts/translate.mjs --catalogue grand-theft-freeway-bx --model claude-sonnet-5-5 --effort medium`.
+4. **A record for the build** goes into `data/import-registry.json`: the fingerprint from
+   `node scripts/ingest.mjs PACKAGE --dry-run --json`, the game as `52in1:grand-theft-freeway-bx`,
+   and its revision.
+5. **The covers stay** unless the new ones differ.
+
+   For a new build, the package's checker always reports one ✗: the name is already on the wall.
+   That is the game itself. The package script stops there, before its zip, so zip
+   `target/hub/package` by hand:
+   `(cd target/hub && zip -qr Grand-Theft-Freeway-BX-package.zip package)`.
+6. **52in1's checks run on the page in place:** `hub-check.mjs` with `--settings` and `--lines`,
+   and `pnpm test`.

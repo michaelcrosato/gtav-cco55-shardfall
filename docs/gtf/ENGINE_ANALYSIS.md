@@ -144,8 +144,27 @@ each to be re-cut on upstream's current code:
    applies to the merged shader.
 9. Puppet hair and headwear.
 10. E2–E5 as a proposal (`40772ce`).
+11. **The on-screen controller** (`9b8a4c8`, after the merge into `main`, at the owner's word):
+    `TouchMode::Pad` and `pav_kit::touch_pad`. It lets any hook game that plays on a controller
+    play by touch, with no game code: every button on the screen with the prompts' glyphs, a
+    thumb on each half for the sticks, and taps on the kit's tap targets going to the UI. The
+    kit lays its UI out around it, and a narrow screen sizes the kit by its width.
+12. A hook game's ghosts keep each look's last template (`002a0ff`). Without it the others on
+    foot vanished while this player drove: a riding hero isn't in the frame.
 
 Not offered: vehicles v2, `pav_world` and E13, which are too specific to this game.
+
+**To report upstream (not fixed here).** A Codex review of PR #3 (2026-11-29) found two bugs in
+upstream's own shared-world rounds (`pav_app::coop`, as vendored from `d199a74`). This game never
+runs a shared world, so they were checked against the code and are left for upstream:
+- **The viewer is lost after a level change.** `Coop::build` sets `sim.viewer` once.
+  `arpg::game_travel` rebuilds the state with new entity ids and nothing sets `viewer` again, so
+  a second player's camera and HUD fall back to the first player's after the first level change.
+  Fix: keep the viewer's seat and look its hero up again after travel.
+- **Presses are lost above 60 Hz.** `Coop::frame` takes the input (clearing `pressed` and popping
+  a queued command) on every frame, but `host_frame` and `player_frame` run no tick on some
+  frames at 120 Hz. Those presses and commands are dropped. Fix: hold one-shot input until a tick
+  uses it.
 
 ## 7. The engine's systems: used, extended, unused
 The Proving Grounds (`freeway/dev`, D16) has a station for each system the game relies on, its

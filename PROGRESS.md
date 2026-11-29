@@ -5,6 +5,17 @@ Definition of Done evidence, log decisions and open issues. Keep "Now" current �
 resumed or compacted session reads first.
 
 ## Now
+- **After the merge (2026-11-29, session 6, from 13:12 UTC), at the owner's word:**
+  - **Codex's review of PR #3** found five bugs. All are real (Decisions):
+    - Three are the game's and are fixed, each with a test that fails on the old code: the
+      moments counted as story in completion (`2d44559`); a cash round's phone could start a
+      story mission (`ae832d3`); ghosts on foot vanished while this player drove (`002a0ff`).
+    - Two are in upstream's shared-world rounds, which this game never runs. They are written up
+      to report upstream (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
+  - **Phones and tablets play the game** with an on-screen controller (`9b8a4c8`, `1d01906`;
+    PLAN.md §5.8). On the owner's Galaxy S25 the page played only its attract loop.
+  - **The new build is on 52in1** (52in1 `40dc02bf`, deployed: Workers build `940a0a3d`, success, 15:40 UTC): the page replaced in place, its nine
+    languages carried over, the changed controls line translated ($0.09).
 - **Phase (2026-11-29, session 6): `UPDATE_PLAN.md` done — U0-U6 complete**, rows A1-A12 below
   checked with evidence from this run. The engine is upstream Shardfall `d199a74` with our
   extensions (E1-E15); the game meets 52in1's standards and its package passes the hub's checks.
@@ -30,7 +41,8 @@ resumed or compacted session reads first.
   (junction boxes, chaotic bot chases, the death camera by walls, no heat haze, opaque canopies).
 - **Branch / PR:** session 6 is in `main` as one squashed commit (PR #3, merged at the owner's
   word on 2026-11-29). Its 78 commits, whose hashes this file and the docs cite, stay on PR #3
-  (`git fetch origin pull/3/head`; Decisions). The next session starts from `main`.
+  (`git fetch origin pull/3/head`; Decisions). The round after it (the fixes and the touch
+  controller) is on `claude/upbeat-ramanujan-w80k8n`, draft PR #5, for the owner to merge.
 
 ## Milestones (PLAN.md §9 has the full task lists and acceptance criteria)
 - [x] **M0 Bootstrap** — engine vendored; baseline tests; E1 registry, `pav_tools::cli`, `pav_app`
@@ -1059,6 +1071,44 @@ whole at that commit and the page held against each:
   (`/goal clear`) before asking, so its stop check no longer runs; the PR's check-ins are
   cancelled.
 
+- 2026-11-29 (session 6, after the merge) — **Codex's five findings on PR #3, checked against
+  `main`: all real.**
+  - Three are the game's and are fixed. Each has a test that fails on the old code.
+    - The six moments counted as story in completion, so the story stopped at 8 of 14
+      (`2d44559`).
+    - A cash round's phone could start a story mission. Its forced switch then counted Dez's $350
+      as cash earned (`ae832d3`).
+    - Ghosts on foot vanished while this player drove (`002a0ff`, engine). A riding hero isn't in
+      the frame, and the ghosts copied it from there.
+  - Two are in upstream's shared-world rounds (`pav_app::coop`): the viewer is lost after
+    `game_travel`, and presses are dropped on frames that run no tick (above 60 Hz). This game
+    never runs a shared world, so they are written up for upstream (ENGINE_ANALYSIS.md §6b), not
+    fixed here.
+- 2026-11-29 (session 6, after the merge) — **Phones and tablets play with an on-screen
+  controller.** The owner found that on a Galaxy S25 the game only played its attract loop, with
+  no way to play. PLAN.md §5.8 had touch screens watch the loop (`TouchMode::AttractOnly`), and
+  the owner's ask replaces that.
+  - The engine's own touch controls are Shardfall's (skills, auto-attack) and don't fit this game.
+  - A hook game that plays fully on a controller gets a controller on the screen instead
+    (`TouchMode::Pad`, `pav_kit::touch_pad`): every button with the prompts' glyphs, a floating
+    stick for each thumb, taps on the kit's tap targets for the UI, and a press never lost
+    between frames.
+  - The kit keeps its HUD and pages clear of the pad. Sideways they sit between the thumbs.
+    Upright they sit above the pad, and a narrow screen sizes the kit by its width (width / 610).
+  - `hub:tags` takes `touch` in place of `third-person` (five at most), and `hub:controls` ends
+    "gamepad or touch to play" (160 characters).
+- 2026-11-29 (session 6, after the merge) — **A new build of the game goes onto 52in1 in place.**
+  `pnpm ingest` never overwrites: it would have added `Grand-Theft-Freeway-BX-2.html`, a second
+  tile. So instead:
+  - The page replaces `games/Grand-Theft-Freeway-BX.html` under its own name, keeping its slug,
+    votes, date and covers.
+  - Its game-translations block is carried over line by line where the English is unchanged (974
+    of 974 this time). `translate.mjs --games` then finds nothing to send.
+  - `--catalogue` re-translates the changed text.
+  - A record for the build goes into `data/import-registry.json`.
+
+  docs/gtf/HUB.md → *The package* has the steps.
+
 ## Open issues
 - **52in1 (2026-11-29):** the page ships without `wasm-opt` (binaryen 108 breaks it; a newer
   binaryen is for a session that may run one). On SwiftShader the city still draws at under a
@@ -1429,3 +1479,28 @@ whole at that commit and the page held against each:
     (PRs #1 and #2, all in `main`) could not be deleted: this session's git access refused it.
     GitHub deleted the merged branch itself, as the repository is set to, so these notes were
     corrected in a second, one-commit PR.
+  - **Codex's findings and the phone (2026-11-29, 13:12-15:45 UTC):**
+    - Codex's five findings were checked against `main`; all five are real.
+      - The game's three are fixed, each with a test shown failing on the old code: Repo Man
+        started in a round; 78.6% with everything done; the ghost gone while driving.
+      - The two co-op bugs are written up for upstream (ENGINE_ANALYSIS.md §6b).
+    - The owner's S25 report was reproduced in an emulated phone (360 × 780, touch). The live
+      page went from the title into the attract kiosk, and a tap did nothing
+      (`TouchMode::AttractOnly`).
+    - The on-screen controller: `9b8a4c8`, `1d01906`, `0322392`, `78b74da`, `df6b356`.
+    - The crates' checks:
+      - fmt, native and wasm clippy clean;
+      - the touched crates' tests pass: 303 in pav_kit, pav_app, gtf_game and gtf_app, and every
+        pav_tools test after its help trims;
+      - `tools/list` fits its 48,000 characters again.
+    - Native captures with `touch=true` (780 × 360 and 360 × 780) of the title, the menu, on
+      foot, driving, pause and the phone were looked at after each change.
+    - The emulated phone played the final page on the wall with real touch events, sideways and
+      upright: a tap on the title, the menu, New Game, ○ skipping the intro, play, walking on the
+      left stick, the camera on the right, Options to pause, ○ back.
+    - On 52in1, on the page in place (974 of 974 lines carried; `translate.mjs --games` 0 calls;
+      `--catalogue` $0.091):
+      - `hub-check.mjs`: all 11 cases, `--settings` and `--lines`, run on the final page;
+      - catalogue-check: 123 of 124 (the ✗ is the name already on the wall: this game);
+      - `pnpm test` on Node 24: 1,228 pass, 0 fail.
+    - Pushed as 52in1 `40dc02bf` and deployed: Workers build `940a0a3d`, success, 15:40 UTC.

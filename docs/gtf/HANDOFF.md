@@ -65,7 +65,7 @@ runs with the same seed and inputs are identical (`tests/replay.rs`).
 |---|---|
 | `lib.rs`, `play.rs` | the hook, commands, `present`, one tick of play |
 | `frontend.rs`, `cards.rs`, `about.rs`, `settings.rs`, `gallery.rs` | menus, the intro and loading cards, About, the player's settings, the UI gallery |
-| `attract.rs` | the attract director and the touch-screen kiosk |
+| `attract.rs` | the attract director, and the kiosk for a touch screen without controls |
 | `player.rs`, `cover.rs`, `combat.rs`, `enemies.rs`, `fate.rs` | on foot, cover, weapons, armed opponents, Wasted and Busted |
 | `drive.rs`, `vehicles.rs`, `glass.rs`, `struck.rs` | getting in and driving, archetypes, breakable glass, people hit by cars |
 | `traffic.rs`, `peds.rs`, `looks.rs` | cars on the lanes, the crowd, people's bodies and clothes |
