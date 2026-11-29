@@ -1,0 +1,148 @@
+# Grand Theft Freeway-BX on 52in1
+
+How Grand Theft Freeway-BX takes part in 52in1 (https://52in1.com; the repository is
+`michaelcrosato/52in1`): its sessions (AI Hub Session Protocol v1, `lib/hub/README.md` there), its
+wall entry, the player's settings and the DualSense (AI Hub Catalogue v1, `lib/hub/catalogue.md`)
+and its languages (AI Hub Languages v1, `lib/hub/languages.md`). Players know the hub as 52in1;
+AI Hub is the protocol's name. Shardfall's side of the same is [`docs/AI_HUB.md`](../AI_HUB.md):
+the engine parts (the page's bridge, `pav_app::round`, the packer) are shared.
+
+## The page
+`scripts/build-gtf-web.sh --hub content/freeway/hub.json --model NAME --effort LEVEL [--out PATH]`
+builds the game for the browser and packs one self-contained page (`scripts/pack_single_html.py`):
+
+- the session client (`web/hub/session.js`, 52in1's own file, unmodified: client 1.4.0) as the
+  first script, right after `<meta charset>`;
+- the catalogue's tags from [`content/freeway/hub.json`](../../content/freeway/hub.json): name,
+  tagline, description, theme colour, type, genre, tags, controls, harness, source and series,
+  `hub:webgpu required`, `hub:players 1-4`, `hub:multiplayer` (`parallel 1-4, ghost 1-4, moments
+  1-4`), `hub:dualsense` (`light bar, adaptive triggers, haptics, touchpad`), the session tags
+  (`hub:session` 1, parallel when nothing says which, 1-4 players, 6 minutes, the goals and the
+  how-to) and one `hub:moment` per moment;
+- `hub:model` and `hub:effort` from the command line: the model that wrote the build and the
+  effort it ran at, as its maker names them, never written into the repository;
+- the emblem (`content/freeway/emblem.svg`, a Route 404 shield over a sunset road) as the icon;
+- the `game-lines` block (`gtf lines`: the line book, 842 lines, about 24,400 characters of
+  English) with `<html lang="en">`, then the fonts for every script the hub translates into
+  (`assets/fonts`, OFL) as `font-NAME` blocks.
+
+The page is about 19.9 MB (the wasm is 37.6 MB, 11.0 MB gzipped), inside the hub's 25 MiB. It is
+not run through `wasm-opt`: Ubuntu's binaryen 108 breaks wasm-bindgen's externref table, and
+`scripts/build-web.sh` refuses `--wasm-opt` with it.
+
+Outside a session (no hub, or not in the hub's frame) the page plays as it always has: the boot
+splash, the title over the city, the story and free roam, the attract loop on phones.
+
+## The player's settings
+In 52in1 the game reads the player's settings from `window.AIHubSettings` (the page's bridge
+hands them over as JSON, again whenever they change). `effects` multiplies the game's loops
+(engines, sirens, rain and the city's beds) and `music` its music (the radio, the score); the hub
+applies the master volume and scales every rumble by `vibration` itself (`pav_app::hub::volumes`).
+The game's own settings (its Audio page) still apply under them.
+
+## The DualSense
+The hub holds the controller; the game asks for its extras with `AppRequests::pad`
+(`crates/gtf_game/src/dualsense.rs`) and the host sends them through 52in1 only, only while the
+player allows each (`AIHubSettings.dualsense`), and gives them back when a round ends. Each adds to
+a control that works on any pad and on keys:
+
+- **Light bar:** the crook played's own colour (Dez green, Mack blue, Roxy pink); police red and
+  blue in turn at three stars or more; a dark red while wasted or busted.
+- **Adaptive triggers:** at the wheel R2 (the throttle) pushes back lightly and L2 (the brake)
+  firmly; on foot with a gun in hand R2 takes 52in1's `weapon` effect, a trigger's break. A menu
+  or a pause lets both go.
+- **Haptics:** the game's rumbles (`AppRequests::vibrate`: crashes, landings, gunfire, hits),
+  played by the hub's bridge in the browser.
+- **Touchpad:** its press opens the map.
+
+## A round
+`pav_app::round` (the app's side, E15) and `crates/gtf_game/src/session.rs` (the game's):
+
+- **No title, no menus.** In a session the page opens straight into the round: the hub's card
+  covers the game until the start.
+- **The world.** When the hub says who plays (`info`), the round's scene is built
+  (`freeway/round/<mode>/<seat>` or `freeway/moment/<id>`), the same on every copy for the
+  round's seed. Then `ready()`, with no key press: 2.2 s after `hello` on SwiftShader.
+- **The start.** The world holds still under the card and the 3-2-1, then plays.
+- **The end.** On `time-up` the copy reports its result; on `end` it stops.
+
+The scene name is the round, so replays, rewind, reset and the agent tools see a round as any
+other scene (`gtf capture scene=freeway/moment/freeway-gap`, `gtf play scene=... bot=true`).
+
+### Parallel and ghost: "Earn the most cash before time runs out"
+Every copy starts in the same place (the seed picks the quay beside the Container Ramp or the beach
+road lined up with the Pier Ramp, at golden hour) with an Okami Kaze beside the player. The seat
+picks the crook (Dez, Mack, Roxy, Dez) and keeps them: no switching, since each crook has a wallet
+of their own. Pockets start empty, so the cash on the HUD is the score. What pays: the five stunt
+jumps, the two hold-ups and the Pretzel Run (offered from the start, each once; the story's
+missions are not, as they outlast a round), the street jobs, and anything else that pays in the
+story; a stay in hospital ($250 or what the player has) and a respray cost.
+
+Progress about once a second (the label `$1,250`); the result carries the score and six stats:
+cash, stunt jumps, cars taken, stars escaped, top speed (km/h) and times wasted or busted.
+
+Ghost: each copy sends what its player is (on foot or in a car) and where; the others are drawn
+as tinted copies of their crook or their car (`RoundView::ghost`, `pav_app::round`), seen but not
+there: they never touch this copy's world.
+
+### Moments: "Clear each moment's goal before its time runs out"
+A round of moments is three of them, each loaded afresh. Each is a short mission
+(`content/freeway/missions/mo_*.toml`, the scene `freeway/moment/<id>`) opened straight into play:
+won when it passes, lost when it fails or the time runs out undecided.
+
+| Moment | Verb | Seconds | Goal | The bot (seeds 1-5) |
+|---|---|---|---|---|
+| `pier-ramp` | jump | 20 | Land the Pier Ramp stunt jump | 8.3 s |
+| `freeway-gap` | jump | 20 | Clear the Freeway Gap in one piece | 6.7 s |
+| `lose-the-cops` | escape | 45 | Lose your two wanted stars | about 20.5 s |
+| `repo-run` | park | 40 | Steal the marked car and park it at the lot | 11-19 s |
+| `dock-shootout` | defeat | 40 | Take down the dock gang | 7-12 s |
+| `pretzel-sprint` | race | 45 | Win the sprint through the Pretzel | 26.3 s |
+
+Doing nothing fails each (`crates/gtf_game/tests/session.rs`, `GTF_SEEDS=5` for five seeds; the
+page's list must be `session::MOMENTS`, in order, and the test checks it).
+
+## Languages
+Every line a player reads comes from the line book (`crates/gtf_game/src/lines.rs`,
+`content/freeway/lines.toml` and `lines/*.toml`, plus the lines data files make). The page carries
+it as its `game-lines` block; 52in1 adds the translations when it imports the game. The UI kit
+lays right-to-left languages out from the right on the face's own baseline. Check a language with
+`scripts/gtf-shots.sh OUT_DIR target/release/gtf ar-XB` (every screen) and in the browser with
+`?lang=CODE`.
+
+## Testing
+All of these run on SwiftShader (headless Chromium) on a machine without a GPU.
+
+- **52in1's own check**, `scripts/hub-check.mjs` from a 52in1 checkout, on the page placed in that
+  checkout's `games/` (a scratch copy of its `scripts/`, `lib/hub/` and small folders is enough;
+  never push to 52in1). With Playwright on `NODE_PATH` and `CHROMIUM_KEEP_GL_SWITCHES=1`:
+  ```bash
+  node scripts/hub-check.mjs games/Grand-Theft-Freeway-BX.html --browser-args "--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=swiftshader --use-webgpu-adapter=swiftshader --use-angle=swiftshader"
+  ```
+  It plays parallel at 1 and 2 players, ghost at 2, 3 and 4, moments at 1 and 2, each with the
+  host leaving too, all at 150 ± 50 ms and 5% loss, then the page on its own.
+- **Real sessions**, `scripts/hub_session.mjs CHECKOUT OUT_DIR --modes=parallel,ghost,moments
+  --relay=ghost --page=games/Grand-Theft-Freeway-BX.html --slug=grand-theft-freeway-bx`: two players
+  through the hub's own session page, lobby, card and results (run the checkout's
+  `scripts/scan.mjs` first, so its `data/games.json` has the game).
+- **The browser check**, `scripts/gtf-browser-check.mjs PAGE OUT_DIR`: 1600 × 900, 2100 × 900
+  and 1200 × 900 filled, in en-XA, zh-XC and ar-XB, no console errors.
+- **The checker**, `node CHECKOUT/lib/hub/catalogue-check.mjs target/hub/package`.
+
+## The package
+`scripts/gtf-hub-package.sh --model NAME --effort LEVEL [--hub-checkout DIR] [--no-covers]` builds
+the page into `target/hub/package/games/Grand-Theft-Freeway-BX.html`, takes the three covers with
+`scripts/gtf-hub-covers.mjs` into `covers/grand-theft-freeway-bx/` (1920 × 1440 baseline JPEGs at
+quality 90, from a 960 × 720 window at scale 2: `0.jpg` the title screen over the city, `1.jpg`
+and `2.jpg` two moments being played), runs the hub's checker on the folder and zips it as
+`target/hub/Grand-Theft-Freeway-BX-package.zip`. Look at every cover before handing it in.
+
+The package is handed over, not committed. Bringing it onto the wall is the owner's step, in a
+52in1 session:
+
+```bash
+pnpm ingest PATH/TO/package --dry-run
+pnpm ingest PATH/TO/package
+node scripts/translate.mjs --games games/Grand-Theft-Freeway-BX.html --model claude-sonnet-5-5
+node scripts/translate.mjs --catalogue grand-theft-freeway-bx --model claude-sonnet-5-5
+```

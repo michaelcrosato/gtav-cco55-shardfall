@@ -33,7 +33,14 @@ roadwork and a swap in a harbor warehouse. Leave it alone on the title screen an
   Shields; a gun store, a body shop, a convenience store, safehouses and three save slots.
 - **10-foot, controller-first UI:** PlayStation glyphs by default (Xbox and keyboard glyphs
   follow the last device), a HUD with a radar and GPS route, the pause menu with the map, the
-  phone, the wheels and big type everywhere; an on-screen FPS readout you can hide.
+  phone, the wheels and big type everywhere; an on-screen FPS readout you can turn on.
+- **On 52in1:** rounds for up to four players: parallel and ghost ("earn the most cash before time
+  runs out", each crook from the same start with a fast car) and six moments (two stunt jumps, an
+  escape, a repo run, a dock shootout and a sprint race); the player's 52in1 volumes; the
+  DualSense's light bar (the crook's colour, police lights in a chase), adaptive triggers
+  (throttle, brake, a gun's break), haptics and touchpad ([`docs/gtf/HUB.md`](docs/gtf/HUB.md)).
+- **Every word from a line book:** 842 lines ready for 52in1's languages, right-to-left
+  included; `?lang=CODE` in the browser.
 - **Attract mode:** ten seconds idle on the title or menus and the game plays itself through
   seven vignettes (a golden-hour cruise, a police chase, a dock gunfight, a character switch, a
   stunt jump, city life, the heist getaway); any input returns at once. Phones and tablets run
@@ -77,6 +84,10 @@ Linux (Ubuntu 24.04) with Rust 1.98.1; `scripts/setup-linux.sh` installs the sys
   `dist/GrandTheftFreeway-BX.html` (needs the `wasm32-unknown-unknown` target and
   `wasm-bindgen-cli` 0.2.129).
 - `scripts/build-windows.sh` cross-compiles the Windows `.exe` and zips it (mingw-w64).
+- `scripts/gtf-hub-package.sh --model NAME --effort LEVEL` makes the 52in1 package: the page with
+  52in1's head (`content/freeway/hub.json`), three covers, the hub's checker, a zip in
+  `target/hub/`. `scripts/gtf-browser-check.mjs`, 52in1's `scripts/hub-check.mjs` and
+  `scripts/hub_session.mjs` check it in a browser ([`docs/gtf/HUB.md`](docs/gtf/HUB.md), *Testing*).
 - `cargo test -p gtf_game` runs the game's suites; the long bot runs are `#[ignore]`d (`cargo
   test -p gtf_game --test missions -- --ignored`).
 
@@ -97,6 +108,7 @@ JSON), `play bot=true seeds=3` (mission bots), `perf view=all` (budgets at the r
 | [`PLAN.md`](PLAN.md), [`PROGRESS.md`](PROGRESS.md) | the plan and the record of its execution |
 | [`docs/gtf/HANDOFF.md`](docs/gtf/HANDOFF.md) | how to extend the game: architecture and how to add each kind of thing |
 | [`docs/gtf/MISSIONS.md`](docs/gtf/MISSIONS.md) | the mission language |
+| [`docs/gtf/HUB.md`](docs/gtf/HUB.md) | the game on 52in1: the page, rounds, moments, settings, the DualSense, the package |
 | [`docs/gtf/ENGINE_ANALYSIS.md`](docs/gtf/ENGINE_ANALYSIS.md) | the engine evaluation |
 
 ## Credits
