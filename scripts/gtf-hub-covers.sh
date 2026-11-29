@@ -8,7 +8,9 @@
 #
 # 0.jpg  the title screen over the city
 # 1.jpg  the Freeway Gap stunt jump, in the air over the harbor road (moment freeway-gap, 6.3 s in)
-# 2.jpg  the Pretzel sprint, racing under Route 404 (moment pretzel-sprint, 18 s in)
+# 2.jpg  a three-star night under the SPPD helicopter: the escape moment at 23:30 with three stars,
+#        16 s without moving, the cruisers and officers closing in on the Kaze, seen from a still
+#        camera in the road ahead of it (the game's `photo` command)
 # Look at every frame before handing it in (never a loading, blank or debug screen; no two alike).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,8 +27,11 @@ shot() { echo "capture hud=true width=1920 height=1440 out=$tmp/$1.png"; }
 	echo "load scene=freeway/moment/freeway-gap seed=1"
 	echo "play bot=true ticks=380"
 	shot 1
-	echo "load scene=freeway/moment/pretzel-sprint seed=1"
-	echo "play bot=true ticks=1080"
+	echo "load scene=freeway/moment/lose-the-cops seed=1"
+	echo 'input cmd="time 23:30" ticks=2'
+	echo 'input cmd="wanted 3" ticks=2'
+	echo "input ticks=956"
+	echo 'input cmd="photo 57 2.6 -166 54 9.5 -125 56" ticks=1'
 	shot 2
 } | "$gtf" repl >"$tmp/covers.log" 2>&1
 if grep -q '"error"' "$tmp/covers.log"; then
