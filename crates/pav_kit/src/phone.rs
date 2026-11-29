@@ -135,7 +135,7 @@ impl Cx<'_> {
                     c.p.circle(bc, br, color::DANGER, Stroke::new(self.px(2.0), color::SLATE));
                     c.text(bc, Align2::CENTER_CENTER, t.badge.min(99).to_string(), self.bold(22.0), color::TEXT, Fx::None);
                 }
-                let label = c.fit(&t.label, &label_font, tw + gap * 0.8);
+                let (label, label_font) = c.fit_shrink(&t.label, &label_font, tw + gap * 0.8);
                 c.text(
                     pos2(cell.center().x, pr.bottom() + self.px(14.0)),
                     Align2::CENTER_TOP,

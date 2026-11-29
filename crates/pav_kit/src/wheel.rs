@@ -51,7 +51,7 @@ impl Cx<'_> {
             cs.icon(&slot.icon, icon_rect, fg);
             let label_font = self.bold(size::BODY);
             let max_w = (step * mid_r).min(self.px(190.0)) - self.px(16.0);
-            let label = cs.fit(&slot.label.to_uppercase(), &label_font, max_w);
+            let (label, label_font) = cs.fit_shrink(&slot.label.to_uppercase(), &label_font, max_w);
             cs.text(pos2(at.x, icon_rect.bottom() + self.px(10.0)), Align2::CENTER_TOP, label, label_font, fg, Fx::None);
         }
         // The middle: name (first line) in the display face, the rest under it.

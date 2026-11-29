@@ -170,25 +170,16 @@ impl Cx<'_> {
                 c.paint_rich(&rich, pos2(right - wrap, top), wrap, Align::Max, Fx::Shadow);
                 y = top - self.px(12.0);
             }
+            // (Names keep to the corner, as wide as a song's line: a long one in another language
+            // would run into the objective.)
+            let wide = self.px(620.0);
             if let Some(st) = &v.station {
-                let r = c.text(
-                    pos2(right, y),
-                    Align2::RIGHT_BOTTOM,
-                    st.to_uppercase(),
-                    self.bold(size::LABEL),
-                    color::ACCENT,
-                    Fx::Shadow,
-                );
+                let (st, font) = c.fit_shrink(&st.to_uppercase(), &self.bold(size::LABEL), wide);
+                let r = c.text(pos2(right, y), Align2::RIGHT_BOTTOM, st, font, color::ACCENT, Fx::Shadow);
                 y = r.top() - self.px(12.0);
             }
-            let r = c.text(
-                pos2(right, y),
-                Align2::RIGHT_BOTTOM,
-                v.name.to_uppercase(),
-                self.display(size::HEADING),
-                color::TEXT,
-                Fx::Outline,
-            );
+            let (name, font) = c.fit_shrink(&v.name.to_uppercase(), &self.display(size::HEADING), wide);
+            let r = c.text(pos2(right, y), Align2::RIGHT_BOTTOM, name, font, color::TEXT, Fx::Outline);
             y = r.top();
         });
         layout.br_bottom = y - self.px(26.0);

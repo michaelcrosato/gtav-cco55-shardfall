@@ -523,6 +523,20 @@ impl Cx<'_> {
         }
     }
 
+    /// Fits a short label into `width`: `font` stepped down, to 72% of its size at most, until
+    /// the whole label fits (a longer word in another language keeps all its letters), then an
+    /// ellipsis if it still doesn't. Returns the text and the font to draw it in.
+    pub fn fit_shrink(&self, text: &str, font: &FontId, width: f32) -> (String, FontId) {
+        let mut f = font.clone();
+        for step in 0..=7 {
+            f.size = font.size * (1.0 - 0.04 * step as f32);
+            if self.text_width(text, &f) <= width {
+                return (text.to_string(), f);
+            }
+        }
+        (self.fit(text, &f, width), f)
+    }
+
     /// Shortens `text` with an ellipsis until it fits `width` in `font`.
     pub fn fit(&self, text: &str, font: &FontId, width: f32) -> String {
         if self.text_width(text, font) <= width {
