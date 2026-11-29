@@ -168,5 +168,35 @@ impl Freeway {
     }
 }
 
-/// The book's lines made from `content/freeway/activities.toml` (stunt jumps, the Lost Shields): see `crate::lines`.
-pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+/// The book's lines made from `content/freeway/activities.toml` (see `crate::lines`):
+/// `activity.jump.<id>.name`, `activity.shield.<id>.trivia`, `activity.vigilante.title`,
+/// `activity.vigilante.level.<i>.call` and `.report` (dispatch's note, `{place}` where), and
+/// `activity.event.<id>.title`, `.speaker` and `.line.<moment>`.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    for j in &d.jump {
+        b.add(j.name_id(), &j.name, Some("A stunt jump's name (its banner)."));
+    }
+    for s in &d.shield {
+        b.add(s.trivia_id(), &s.trivia, Some("A Lost Shield's card: deadpan Route 404 trivia."));
+    }
+    if let Some(v) = &d.vigilante {
+        b.add(vigilante::TITLE, &v.title, Some("The vigilante activity's name (prompt, phone, banners)."));
+        for (i, l) in v.level.iter().enumerate() {
+            b.add(vigilante::call_id(i), &l.call, Some("Police dispatch: what the suspects did."));
+            b.add(
+                vigilante::report_id(i),
+                vigilante::report(l, "{place}"),
+                Some("Dispatch's note: what, and {place} where (in Los Mirados, near the pier...)."),
+            );
+        }
+    }
+    for e in &d.event {
+        b.add(e.title_id(), &e.title, Some("A random event's name (its banner and note)."));
+        b.add(e.speaker_id(), &e.speaker, Some("A speaker's name over subtitles."));
+        let who = format!("Said by the {} (a subtitle).", e.speaker.to_lowercase());
+        for (moment, text) in &e.lines {
+            b.add(e.line_id(moment), text, Some(&who));
+        }
+    }
+}

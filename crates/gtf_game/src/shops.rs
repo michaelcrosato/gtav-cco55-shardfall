@@ -15,6 +15,7 @@ use pav_core::sim::Sim;
 use serde::{Deserialize, Serialize};
 
 use crate::Freeway;
+use crate::lines::Text;
 use crate::pad::Nav;
 use crate::protagonists::money_text;
 
@@ -218,7 +219,7 @@ impl Freeway {
                 && pressed(pad::RIGHT)
             {
                 if c == Counter::Save && self.heat.stars > 0 {
-                    self.note("heat", "Not now", "You can't save while the police are after you.");
+                    self.note("heat", Text::line("heat.busy.title", &[]), Text::line("heat.busy.save", &[]));
                 } else {
                     self.shop = Some(ShopState::new(c, false));
                     events.push(SimEvent::Sound { cue: "ui.accept".into(), pos: None, gain: 1.0, pitch: 1.0 });
@@ -267,7 +268,7 @@ impl Freeway {
     fn counter_lines(&self, sim: &Sim, c: Counter) -> Vec<Line> {
         let Ok(d) = def() else { return Vec::new() };
         let money = self.money;
-        let price = |p: i64| format!("{} · you have {}", money_text(p), money_text(money));
+        let price = |p: i64| crate::tr!("shop.price", price = money_text(p), cash = money_text(money));
         match c {
             Counter::Gun => {
                 let wd = crate::combat::def().ok();
@@ -278,14 +279,14 @@ impl Freeway {
                     .filter_map(|it| {
                         let wd = wd.as_ref()?;
                         let i = wd.weapon.iter().position(|w| w.id == it.weapon)?;
-                        let name = wd.weapon[i].name.clone();
+                        let name = wd.weapon[i].shown_name();
                         Some(if self.crew.owns(i) {
                             if it.ammo == 0 {
                                 return None;
                             }
                             Line {
                                 id: format!("ammo:{}", it.weapon),
-                                label: format!("{name} rounds ×{}", it.ammo),
+                                label: crate::tr!("shop.gun.ammo", weapon = name, rounds = it.ammo),
                                 note: Some(price(it.ammo_price)),
                                 enabled: money >= it.ammo_price,
                             }
@@ -301,7 +302,7 @@ impl Freeway {
                     .collect();
                 v.push(Line {
                     id: "armor".into(),
-                    label: "Body armour".into(),
+                    label: crate::tr!("shop.gun.armor"),
                     note: Some(price(d.gun.armor)),
                     enabled: money >= d.gun.armor && self.combat.armor < crate::combat::MAX_ARMOR,
                 });
@@ -313,14 +314,14 @@ impl Freeway {
                 vec![
                     Line {
                         id: "respray".into(),
-                        label: "Respray".into(),
+                        label: crate::tr!("shop.mods.respray"),
                         note: Some(price(d.mods.respray)),
                         enabled: money >= d.mods.respray,
                     },
                     Line {
                         id: "repair".into(),
-                        label: "Repair".into(),
-                        note: Some(if health >= 0.999 { "Like new".into() } else { price(repair) }),
+                        label: crate::tr!("shop.mods.repair"),
+                        note: Some(if health >= 0.999 { crate::tr!("shop.mods.like_new") } else { price(repair) }),
                         enabled: health < 0.999 && money >= repair,
                     },
                 ]
@@ -332,7 +333,7 @@ impl Freeway {
                 .enumerate()
                 .map(|(i, s)| Line {
                     id: format!("snack:{i}"),
-                    label: s.name.clone(),
+                    label: crate::lines::data(&format!("shop.store.item.{i}"), &s.name),
                     note: Some(price(s.price)),
                     enabled: money >= s.price,
                 })
@@ -344,8 +345,8 @@ impl Freeway {
                     let info = self.saves.get(*slot).and_then(|j| crate::progress::summary(j));
                     Line {
                         id: (*slot).into(),
-                        label: format!("Slot {}", i + 1),
-                        note: Some(info.clone().unwrap_or_else(|| "Empty".into())),
+                        label: crate::tr!("shop.save.slot", n = i + 1),
+                        note: Some(info.clone().unwrap_or_else(|| crate::tr!("shop.save.empty"))),
                         enabled: c == Counter::Save || info.is_some(),
                     }
                 })
@@ -353,9 +354,9 @@ impl Freeway {
                     let info = self.saves.get("auto").and_then(|j| crate::progress::summary(j));
                     Line {
                         id: "auto".into(),
-                        label: "Autosave".into(),
+                        label: crate::tr!("shop.save.auto"),
                         enabled: info.is_some(),
-                        note: Some(info.unwrap_or_else(|| "Empty".into())),
+                        note: Some(info.unwrap_or_else(|| crate::tr!("shop.save.empty"))),
                     }
                 }))
                 .collect(),
@@ -365,15 +366,16 @@ impl Freeway {
                     .filter(|d| self.missions.passed(&d.key))
                     .map(|d| {
                         let medal = self.missions.records.get(&d.key).and_then(|r| r.medal).map(|m| match m {
-                            pav_core::present::Medal::Gold => "Gold",
-                            pav_core::present::Medal::Silver => "Silver",
-                            pav_core::present::Medal::Bronze => "Bronze",
+                            pav_core::present::Medal::Gold => crate::tr!("shop.replay.gold"),
+                            pav_core::present::Medal::Silver => crate::tr!("shop.replay.silver"),
+                            pav_core::present::Medal::Bronze => crate::tr!("shop.replay.bronze"),
                         });
-                        Line { id: d.key.clone(), label: d.title.clone(), note: medal.map(String::from), enabled: true }
+                        let title = crate::lines::data(&format!("mission.{}.title", crate::lines::key_id(&d.key)), &d.title);
+                        Line { id: d.key.clone(), label: title, note: medal, enabled: true }
                     })
                     .collect();
                 if v.is_empty() {
-                    vec![Line { id: "none".into(), label: "No missions passed yet".into(), note: None, enabled: false }]
+                    vec![Line { id: "none".into(), label: crate::tr!("shop.replay.none"), note: None, enabled: false }]
                 } else {
                     v
                 }
@@ -438,7 +440,7 @@ impl Freeway {
                                 self.heat.clear();
                                 self.police.stand_down();
                             }
-                            self.note("garage", &d.mods.name, "New paint, no questions.");
+                            self.note("garage", Text::data("shop.mods.name", &d.mods.name), Text::line("shop.mods.done", &[]));
                         }
                     }
                     "repair" => {
@@ -462,16 +464,17 @@ impl Freeway {
             }
             Counter::Save => {
                 self.save_game(sim, id);
-                self.note("save", "Game saved", &format!("Slot {}", SLOTS.iter().position(|s| *s == id).map_or(0, |i| i + 1)));
+                let n = SLOTS.iter().position(|s| *s == id).map_or(0, |i| i + 1);
+                self.note("save", Text::line("shop.save.done", &[]), Text::line("shop.save.slot", &[("n", n.into())]));
                 true
             }
             Counter::Load => {
                 if let Some(json) = self.saves.get(id).cloned() {
                     match self.load_game(sim, &json) {
-                        Ok(()) => self.note("save", "Game loaded", ""),
+                        Ok(()) => self.note("save", Text::line("shop.load.done", &[]), ""),
                         Err(e) => {
                             log::warn!("load {id}: {e:#}");
-                            self.note("save", "Can't load this save", "It is damaged or from a newer version");
+                            self.note("save", Text::line("shop.load.bad.title", &[]), Text::line("shop.load.bad.body", &[]));
                         }
                     }
                 }
@@ -490,12 +493,12 @@ impl Freeway {
     pub(crate) fn shop_ui(&self, sim: &Sim) -> (Option<Screen>, Option<Prompt>) {
         let Ok(d) = def() else { return (None, None) };
         let name = |c: Counter| match c {
-            Counter::Gun => d.gun.name.clone(),
-            Counter::Mods => d.mods.name.clone(),
-            Counter::Store => d.store.name.clone(),
-            Counter::Save => "Save game".into(),
-            Counter::Load => "Load game".into(),
-            Counter::Replay => "Replay mission".into(),
+            Counter::Gun => crate::lines::data("shop.gun.name", &d.gun.name),
+            Counter::Mods => crate::lines::data("shop.mods.name", &d.mods.name),
+            Counter::Store => crate::lines::data("shop.store.name", &d.store.name),
+            Counter::Save => crate::tr!("shop.save.title"),
+            Counter::Load => crate::tr!("shop.load.title"),
+            Counter::Replay => crate::tr!("shop.replay.title"),
         };
         let Some(shop) = &self.shop else {
             let prompt = self.counter.map(|c| Prompt { button: PadButton::Right, label: name(c), hold: None });
@@ -507,10 +510,10 @@ impl Freeway {
             .map(|l| MenuItem { id: l.id, label: l.label, value: ItemValue::Button, enabled: l.enabled, note: l.note })
             .collect();
         let verb = match shop.counter {
-            Counter::Save => "Save",
-            Counter::Load => "Load",
-            Counter::Replay => "Play",
-            _ => "Buy",
+            Counter::Save => crate::tr!("shop.hint.save"),
+            Counter::Load => crate::tr!("shop.hint.load"),
+            Counter::Replay => crate::tr!("shop.hint.play"),
+            _ => crate::tr!("shop.hint.buy"),
         };
         let screen = Screen {
             id: format!(
@@ -528,8 +531,8 @@ impl Freeway {
             tabs: Vec::new(),
             tab: 0,
             hints: vec![
-                Prompt { button: PadButton::South, label: verb.into(), hold: None },
-                Prompt { button: PadButton::East, label: "Leave".into(), hold: None },
+                Prompt { button: PadButton::South, label: verb, hold: None },
+                Prompt { button: PadButton::East, label: crate::tr!("shop.hint.leave"), hold: None },
             ],
             body: ScreenBody::Menu(MenuList { items, focus: shop.focus }),
             backdrop: Backdrop::Dim,
@@ -551,5 +554,16 @@ impl Freeway {
     }
 }
 
-/// The book's lines made from `content/freeway/shops.toml` (shops and what they sell): see `crate::lines`.
-pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+/// The book's lines made from `content/freeway/shops.toml`: the shops' names
+/// (`shop.<gun|mods|store>.name`) and the snacks (`shop.store.item.<i>`); the guns are the
+/// weapons' own names. See `crate::lines`.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    let shop = Some("A shop's name: a parody brand.");
+    b.add("shop.gun.name", &d.gun.name, shop);
+    b.add("shop.mods.name", &d.mods.name, shop);
+    b.add("shop.store.name", &d.store.name, shop);
+    for (i, s) in d.store.item.iter().enumerate() {
+        b.add(format!("shop.store.item.{i}"), &s.name, Some("A snack at the Gas-N-Grab: a parody product."));
+    }
+}

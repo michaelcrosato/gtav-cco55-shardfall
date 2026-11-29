@@ -26,6 +26,8 @@ use pav_core::present::Music;
 use pav_core::radio::{Segment, SegmentKind, SongMeta, StationDef, Voice, at, mix, speech_seconds};
 use serde::{Deserialize, Serialize};
 
+use crate::lines::{Text, TextArg, key_id};
+
 /// `radio.toml`.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -136,6 +138,14 @@ pub struct Scanner {
     pub lines: Vec<String>,
     /// From three stars, now and then the air unit: the same words.
     pub air: Vec<String>,
+}
+
+impl Scanner {
+    /// Who the subtitles say is talking, in the player's language ("SPPD DISPATCH"; "" for no
+    /// one named).
+    pub fn speaker(&self) -> String {
+        if self.name.is_empty() { String::new() } else { crate::lines::data("radio.scanner.name", &self.name) }
+    }
 }
 
 /// Names for where things happen, as phrases a report can use ("near the Pretzel").
@@ -258,6 +268,11 @@ fn fill(text: &str, keys: &[(&str, &str)]) -> String {
     for (k, v) in keys {
         s = s.replace(&format!("{{{k}}}"), v);
     }
+    tidy(s)
+}
+
+/// A filled line's full stops: one where a name ending in one ends the sentence.
+fn tidy(s: String) -> String {
     let mut s = s.replace(".. ", ". ");
     if s.ends_with("..") && !s.ends_with("...") {
         s.pop();
@@ -465,22 +480,27 @@ pub fn report(def: &RadioDef, station: &str, words: &Words, h: u64, news: &News)
 }
 
 impl Places {
-    /// A place's phrase for where `p` is: a named area, up on the freeway, near a landmark, a
-    /// wide area, or the zone around.
+    /// A place's phrase for where `p` is, in English (the radio's reports): see [`Places::text`].
     pub fn name(&self, city: &pav_world::City, p: Vec3) -> String {
+        self.text(city, p).en
+    }
+
+    /// A place's phrase for where `p` is, as a line (`radio.place.*`; shown with `Text::show`): a
+    /// named area, up on the freeway, near a landmark, a wide area, or the zone around.
+    pub fn text(&self, city: &pav_world::City, p: Vec3) -> Text {
         let flat = Vec2::new(p.x, p.z);
         let cell = city.grid.cell_of(flat);
         let area = |wide: bool| {
-            self.area.iter().find(|a| {
+            self.area.iter().enumerate().find(|(_, a)| {
                 let [[x0, z0], [x1, z1]] = a.cells;
                 a.wide == wide && (x0..=x1).contains(&cell.x) && (z0..=z1).contains(&cell.y)
             })
         };
-        if let Some(a) = area(false) {
-            return a.at.clone();
+        if let Some((i, a)) = area(false) {
+            return Text::data(format!("radio.place.area.{i}"), &a.at);
         }
         if !self.freeway.is_empty() && p.y > city.ground_y(flat) + 6.0 {
-            return self.freeway.clone();
+            return Text::data("radio.place.freeway", &self.freeway);
         }
         let reach = if self.reach > 0.0 { self.reach } else { 40.0 };
         let half = Vec2::splat(city.grid.cell * 0.5);
@@ -497,10 +517,13 @@ impl Places {
             .filter(|(d, _)| *d < reach)
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, l)) = near {
-            return self.landmarks.get(&l.key).cloned().unwrap_or_else(|| format!("near {}", l.name));
+            return match self.landmarks.get(&l.key) {
+                Some(ph) => Text::data(format!("radio.place.landmark.{}", key_id(&l.key)), ph),
+                None => near_landmark(&l.name),
+            };
         }
-        if let Some(a) = area(true) {
-            return a.at.clone();
+        if let Some((i, a)) = area(true) {
+            return Text::data(format!("radio.place.area.{i}"), &a.at);
         }
         // Roads have no zone: the nearest zoned cell around.
         for r in 0..4i32 {
@@ -512,12 +535,38 @@ impl Places {
                     if let Some(z) = city.grid.zone(cell + IVec2::new(dx, dz))
                         && let Some(ph) = self.zones.get(z)
                     {
-                        return ph.clone();
+                        return Text::data(format!("radio.place.zone.{}", key_id(z)), ph);
                     }
                 }
             }
         }
-        self.elsewhere.clone()
+        Text::data("radio.place.elsewhere", &self.elsewhere)
+    }
+
+    /// The line a phrase [`Places::name`] gave is (none of them: the words as they are).
+    pub fn phrase(&self, at: &str) -> Text {
+        if at.is_empty() {
+            return Text::raw(at);
+        }
+        if at == self.freeway {
+            return Text::data("radio.place.freeway", at);
+        }
+        if let Some(i) = self.area.iter().position(|a| a.at == at) {
+            return Text::data(format!("radio.place.area.{i}"), at);
+        }
+        if let Some(k) = self.landmarks.iter().find(|(_, v)| *v == at).map(|(k, _)| k) {
+            return Text::data(format!("radio.place.landmark.{}", key_id(k)), at);
+        }
+        if let Some(z) = self.zones.iter().find(|(_, v)| *v == at).map(|(z, _)| z) {
+            return Text::data(format!("radio.place.zone.{}", key_id(z)), at);
+        }
+        if at == self.elsewhere {
+            return Text::data("radio.place.elsewhere", at);
+        }
+        match at.strip_prefix("near ") {
+            Some(name) => near_landmark(name),
+            None => Text::raw(at),
+        }
     }
 
     /// Somewhere (`h` picks): a named area or a zone's phrase.
@@ -527,13 +576,41 @@ impl Places {
     }
 }
 
-/// A line of police scanner chatter on air.
+/// "near <landmark>": a landmark without a phrase of its own.
+fn near_landmark(name: &str) -> Text {
+    Text { id: "radio.place.near".into(), en: format!("near {name}"), args: vec![("name".into(), TextArg::from(name))] }
+}
+
+/// A line of police scanner chatter on air: shown with [`Chatter::show`] (the subtitle), its
+/// English in [`Chatter::en`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Chatter {
-    pub text: String,
+    /// The dispatcher's line (`radio.scanner.*`), its code, unit and place filled in.
+    pub line: Text,
+    /// Where the police last saw the player (a place's line), shown in `{at}`.
+    #[serde(default)]
+    pub place: Text,
     /// Seconds since the squelch, and how long until the closing one.
     pub age: f32,
     pub seconds: f32,
+}
+
+impl Chatter {
+    /// The words on screen, in the player's language: the line, its place too.
+    pub fn show(&self) -> String {
+        let mut line = self.line.clone();
+        for (k, v) in &mut line.args {
+            if k == "at" {
+                *v = TextArg::Text(self.place.show());
+            }
+        }
+        tidy(line.show())
+    }
+
+    /// The words in English (tests, the status).
+    pub fn en(&self) -> &str {
+        &self.line.en
+    }
 }
 
 /// Seconds of squelch and beep before the dispatcher talks.
@@ -548,11 +625,16 @@ pub fn chatter(def: &RadioDef, n: u32, stars: u8, at: &str) -> Option<Chatter> {
         return None;
     }
     let h = mix(0x5ca7 ^ (n as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ stars as u64);
-    let pool = if stars >= 3 && !s.air.is_empty() && h.is_multiple_of(3) { &s.air } else { &s.lines };
-    let pick = |p: &[String], k: u64| p.get((k % p.len().max(1) as u64) as usize).cloned().unwrap_or_default();
-    let text = fill(&pick(pool, h >> 8), &[("code", &pick(&s.codes, h >> 24)), ("unit", &pick(&s.units, h >> 40)), ("at", at)]);
-    let seconds = CHATTER_LEAD + speech_seconds(&text, CHATTER_RATE) + 0.15;
-    Some(Chatter { text, age: 0.0, seconds })
+    let (pool, kind) = if stars >= 3 && !s.air.is_empty() && h.is_multiple_of(3) { (&s.air, "air") } else { (&s.lines, "line") };
+    let at_k = |p: &[String], k: u64| (k % p.len().max(1) as u64) as usize;
+    let pick = |p: &[String], k: u64| p.get(at_k(p, k)).cloned().unwrap_or_default();
+    let (code, unit) = (pick(&s.codes, h >> 24), pick(&s.units, h >> 40));
+    let k = at_k(pool, h >> 8);
+    let en = fill(&pool[k], &[("code", &code), ("unit", &unit), ("at", at)]);
+    let seconds = CHATTER_LEAD + speech_seconds(&en, CHATTER_RATE) + 0.15;
+    let args = vec![("code".into(), TextArg::Text(code)), ("unit".into(), TextArg::Text(unit)), ("at".into(), TextArg::from(at))];
+    let line = Text { id: format!("radio.scanner.{kind}.{k}"), en, args };
+    Some(Chatter { line, place: def.places.phrase(at), age: 0.0, seconds })
 }
 
 /// A report said on air: which station, slot and line, and its words.
@@ -728,7 +810,7 @@ impl Radio {
         let (st, song, _) = self.now(def, t)?;
         let head = format!("{} {}", st.name.to_uppercase(), st.freq).trim().to_string();
         let line = if st.genre == "talk" {
-            format!("{} with {}", song.title, st.dj)
+            crate::tr!("radio.card.talk", show = &song.title, host = &st.dj)
         } else {
             format!("{} — {}", song.title, song.artist)
         };
@@ -736,8 +818,35 @@ impl Radio {
     }
 }
 
-/// The book's lines made from `content/freeway/radio.toml` (stations, hosts and the scanner): see `crate::lines`.
-pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+/// The book's lines made from `content/freeway/radio.toml`: the police scanner's words on screen
+/// (`radio.scanner.name`, `.line.<i>`, `.air.<i>`) and the places they name (`radio.place.*`).
+/// Station and host names are names; the songs, the DJs and SPNN's program stay in English.
+/// See `crate::lines`.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    let s = &d.scanner;
+    b.add("radio.scanner.name", &s.name, Some("The police dispatcher, in the scanner's subtitles."));
+    let note = "Police dispatch (a subtitle): {code} a radio code, {unit} a call sign, {at} where.";
+    for (i, l) in s.lines.iter().enumerate() {
+        b.add(format!("radio.scanner.line.{i}"), l, Some(note));
+    }
+    for (i, l) in s.air.iter().enumerate() {
+        b.add(format!("radio.scanner.air.{i}"), l, Some("The police helicopter (a subtitle): {at} is where."));
+    }
+    let p = &d.places;
+    let note = Some("Where, in a scanner line's {at}: a place with its preposition.");
+    for (i, a) in p.area.iter().enumerate() {
+        b.add(format!("radio.place.area.{i}"), &a.at, note);
+    }
+    b.add("radio.place.freeway", &p.freeway, note);
+    for (k, v) in &p.landmarks {
+        b.add(format!("radio.place.landmark.{}", key_id(k)), v, note);
+    }
+    for (k, v) in &p.zones {
+        b.add(format!("radio.place.zone.{}", key_id(k)), v, note);
+    }
+    b.add("radio.place.elsewhere", &p.elsewhere, note);
+}
 
 #[cfg(test)]
 mod tests {
@@ -935,12 +1044,34 @@ air = ["Air-1 over {at}."]
         )
         .unwrap();
         let c = chatter(&def, 0, 2, "on Sunset Row").unwrap();
-        assert_eq!(c.text, "Paloma-7, 10-80 on Sunset Row.");
+        assert_eq!(c.en(), "Paloma-7, 10-80 on Sunset Row.");
         // A place ending in a full stop ends the sentence once.
-        assert_eq!(chatter(&def, 0, 2, "outside Bang Bang Bros.").unwrap().text, "Paloma-7, 10-80 outside Bang Bang Bros.");
+        assert_eq!(chatter(&def, 0, 2, "outside Bang Bang Bros.").unwrap().en(), "Paloma-7, 10-80 outside Bang Bang Bros.");
         assert!(c.seconds > CHATTER_LEAD + 1.0);
         // At three stars and up, the air unit sometimes.
-        assert!((0..30).any(|n| chatter(&def, n, 3, "downtown").unwrap().text.starts_with("Air-1")));
-        assert!((0..30).all(|n| !chatter(&def, n, 2, "downtown").unwrap().text.starts_with("Air-1")));
+        assert!((0..30).any(|n| chatter(&def, n, 3, "downtown").unwrap().en().starts_with("Air-1")));
+        assert!((0..30).all(|n| !chatter(&def, n, 2, "downtown").unwrap().en().starts_with("Air-1")));
+    }
+
+    #[test]
+    fn the_scanners_words_and_places_are_lines() {
+        crate::lines::install();
+        let def = def().unwrap();
+        let book = crate::lines::book();
+        let p = &def.places;
+        let phrases = p.area.iter().map(|a| &a.at).chain(p.landmarks.values()).chain(p.zones.values());
+        for at in phrases.chain([&p.freeway, &p.elsewhere]) {
+            let t = p.phrase(at);
+            assert!(book.lines.contains_key(&t.id) && t.en == *at, "{at}: {t:?}");
+        }
+        let near = p.phrase("near Luxe Motors");
+        assert!(book.lines.contains_key("radio.place.near"));
+        assert_eq!((near.id.as_str(), near.show()), ("radio.place.near", "near Luxe Motors".to_string()));
+        for n in 0..40 {
+            let c = chatter(&def, n, 3, "outside Bang Bang Bros.").unwrap();
+            assert!(book.lines.contains_key(&c.line.id), "{}", c.line.id);
+            assert_eq!(c.show(), c.en(), "in English the subtitle is the line as said");
+        }
+        assert_eq!(def.scanner.speaker(), "SPPD DISPATCH");
     }
 }

@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ActivitiesDef;
 use crate::Freeway;
+use crate::lines::Text;
 
 /// How near one must come to take a shield (m: on foot, in a car), and how far they are drawn.
 const TAKE_FOOT: f32 = 2.2;
@@ -42,6 +43,11 @@ impl ShieldDef {
     pub fn pos(&self) -> Vec3 {
         Vec3::from(self.at)
     }
+
+    /// Its card's line in the book (`activities::add_lines`).
+    pub fn trivia_id(&self) -> String {
+        format!("activity.shield.{}.trivia", crate::lines::key_id(&self.id))
+    }
 }
 
 /// What the shields are doing (the taken ones are in `Activities::done`).
@@ -69,7 +75,8 @@ impl Freeway {
             if Vec2::new(p.x - me.x, p.z - me.z).length() < reach && (p.y - me.y).abs() < 3.0 {
                 self.activity_done(&id);
                 let n = d.shields().iter().filter(|x| self.activities.done.contains(*x)).count();
-                self.note("trophy", &format!("Lost Shield {n} of {total}"), &s.trivia);
+                let card = Text::line("activity.shield.card", &[("n", n.into()), ("total", total.into())]);
+                self.note("trophy", card, Text::data(s.trivia_id(), s.trivia.clone()));
                 events.push(SimEvent::Sound { cue: "ui.pickup".into(), pos: None, gain: 1.0, pitch: 1.0 });
             }
         }
@@ -77,10 +84,7 @@ impl Freeway {
         if total > 0 && !self.activities.shields.rewarded && d.shields().iter().all(|x| self.activities.done.contains(x)) {
             self.activities.shields.rewarded = true;
             self.pay(ALL_BONUS);
-            self.text_message(
-                "dez",
-                "Fifteen shields. I looked up what they're worth: nothing. I had them gold-plate a Kaze instead. It's at my place. - D",
-            );
+            self.text_message("dez", Text::line("activity.shield.all", &[]));
         }
         if self.activities.shields.rewarded {
             self.gold_kaze(sim);

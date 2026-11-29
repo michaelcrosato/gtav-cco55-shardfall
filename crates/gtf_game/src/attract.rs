@@ -718,7 +718,8 @@ impl Freeway {
             ui.banners.clear();
             return;
         }
-        let caption = v.as_ref().map(|v| v.caption.clone()).unwrap_or_default();
+        let caption = v.as_ref().map(vignette_caption).unwrap_or_default();
+        // (The logo: the game's name, as it is.)
         let title = "GRAND THEFT FREEWAY".to_string();
         // (The logo takes the top-left corner, where the FPS readout sits.)
         ui.perf = false;
@@ -746,9 +747,9 @@ impl Freeway {
             hints: Vec::new(),
             body: ScreenBody::Title(TitleCard {
                 // (Any button at all: no glyph for one of them.)
-                prompt: Some("PRESS ANY BUTTON".into()),
+                prompt: Some(crate::tr!("title.press_any_button")),
                 menu: None,
-                caption: Some(format!("DEMO · {caption}")),
+                caption: Some(crate::tr!("attract.demo", caption = caption)),
                 small_logo: true,
             }),
             backdrop: Backdrop::Clear,
@@ -814,38 +815,33 @@ impl Freeway {
             let (heading, lines) = crate::about::page(self.attract.about_page);
             return Screen {
                 id: "attract/about".into(),
-                title: "ABOUT".into(),
-                tabs: crate::about::PAGES.iter().map(|t| t.to_string()).collect(),
+                title: crate::tr!("about.title"),
+                tabs: crate::about::tabs(),
                 tab: self.attract.about_page % crate::about::PAGES.len(),
                 hints: Vec::new(),
                 body: ScreenBody::Text(TextCard { heading, lines }),
                 backdrop: Backdrop::Dim,
             };
         }
-        let toggle = |id: &str, label: &str, on: bool| MenuItem {
+        let toggle = |id: &str, label: String, on: bool| MenuItem {
             id: id.into(),
-            label: label.into(),
+            label,
             value: ItemValue::Toggle { on },
             enabled: true,
             note: None,
         };
-        let button = |id: &str, label: &str| MenuItem {
-            id: id.into(),
-            label: label.into(),
-            value: ItemValue::Button,
-            enabled: true,
-            note: None,
-        };
+        let button =
+            |id: &str, label: String| MenuItem { id: id.into(), label, value: ItemValue::Button, enabled: true, note: None };
         let items = vec![
-            toggle(GEAR[0], "Sound", self.settings.master > 0.0),
-            button(GEAR[1], &format!("Graphics: {}", self.settings.quality_name())),
-            toggle(GEAR[2], "Frame rate readout", self.settings.fps),
-            button(GEAR[3], "About"),
-            button(GEAR[4], "Close"),
+            toggle(GEAR[0], crate::tr!("attract.gear.sound"), self.settings.master > 0.0),
+            button(GEAR[1], crate::tr!("attract.gear.graphics", quality = self.settings.quality_name())),
+            toggle(GEAR[2], crate::tr!("settings.hud.fps"), self.settings.fps),
+            button(GEAR[3], crate::tr!("main.about")),
+            button(GEAR[4], crate::tr!("attract.gear.close")),
         ];
         Screen {
             id: "attract/gear".into(),
-            title: "SETTINGS".into(),
+            title: crate::tr!("settings.title"),
             tabs: Vec::new(),
             tab: 0,
             hints: Vec::new(),
@@ -868,5 +864,17 @@ impl Freeway {
     }
 }
 
-/// The book's lines made from `content/freeway/attract.toml` (the attract mode's captions): see `crate::lines`.
-pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+/// A vignette's caption in the player's language (`attract.<id>.caption`).
+fn vignette_caption(v: &VignetteDef) -> String {
+    crate::lines::data(&format!("attract.{}.caption", crate::lines::key_id(&v.id)), &v.caption)
+}
+
+/// The book's lines made from `content/freeway/attract.toml`: each vignette's caption
+/// (`attract.<id>.caption`).
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    for v in &d.vignette {
+        let id = format!("attract.{}.caption", crate::lines::key_id(&v.id));
+        b.add(id, &v.caption, Some("The attract mode (the game playing itself): a scene's caption, under the logo."));
+    }
+}

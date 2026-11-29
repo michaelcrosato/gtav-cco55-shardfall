@@ -719,7 +719,8 @@ fn lob(from: Vec3, to: Vec3) -> Vec3 {
     Vec3::new(d.x / t, (d.y + 0.5 * 9.81 * t * t) / t, d.z / t)
 }
 
-/// The book's lines made from `content/freeway/enemies.toml` (enemies' names): see `crate::lines`.
+/// The book's lines made from `content/freeway/enemies.toml`: none. A side's `name` labels the
+/// data and never shows (missions name the gangs in their own lines). See `crate::lines`.
 pub fn add_lines(_b: &mut pav_core::lines::Book) {}
 
 #[cfg(test)]

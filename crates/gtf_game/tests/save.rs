@@ -114,6 +114,6 @@ fn a_save_from_a_newer_game_or_a_broken_one_is_refused() {
         let g = game(&t);
         assert_eq!(g.money, money, "a {what} save changes nothing");
         assert!(g.activities.done.is_empty() && !g.missions.passed("m1_repo_man"));
-        assert!(g.notes.iter().any(|n| n.title.contains("Can't load")), "the player is told");
+        assert!(g.notes.iter().any(|n| n.title.en.contains("Can't load")), "the player is told");
     }
 }

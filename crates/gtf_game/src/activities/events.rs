@@ -30,8 +30,10 @@ use super::ActivitiesDef;
 use crate::Freeway;
 use crate::anchor::{self, Anchor};
 use crate::drive::Car;
+use crate::lines::{Text, key_id};
 use crate::missions::bot::MissionBot;
 use crate::peds::{Doing, Ped};
+use crate::tr;
 
 /// Seconds between checks for a random event.
 const CHECK: f32 = 3.0;
@@ -163,8 +165,30 @@ pub struct EventDef {
 }
 
 impl EventDef {
-    fn line(&self, moment: &str) -> Option<String> {
-        self.lines.get(moment).cloned()
+    /// Its name's line in the book (`activities::add_lines`, as are the two below).
+    pub fn title_id(&self) -> String {
+        format!("activity.event.{}.title", key_id(&self.id))
+    }
+
+    pub fn speaker_id(&self) -> String {
+        format!("activity.event.{}.speaker", key_id(&self.id))
+    }
+
+    /// The line said at `moment` (`snatch`, `thanks`...).
+    pub fn line_id(&self, moment: &str) -> String {
+        format!("activity.event.{}.line.{}", key_id(&self.id), key_id(moment))
+    }
+
+    /// Its name (its banner, its note).
+    pub fn name(&self) -> Text {
+        Text::data(self.title_id(), self.title.clone())
+    }
+
+    /// What its speaker says at `moment`, said in a voice of this pitch.
+    fn say(&self, moment: &str, voice: f32) -> Option<Said> {
+        let text = self.lines.get(moment)?;
+        let who = Text::data(self.speaker_id(), self.speaker.clone());
+        Some(Said::new(who, Text::data(self.line_id(moment), text.clone()), voice))
     }
 
     /// What is wrong with it against the district (empty: nothing).
@@ -393,24 +417,24 @@ pub(crate) fn area_zone(city: &City, at: Vec3) -> Option<String> {
     counts.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0))).map(|(z, _)| z.to_string())
 }
 
-/// A line said in the street: a subtitle with a babble voice.
+/// A line said in the street: a subtitle (the speaker's name in capitals) with a babble voice.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Said {
-    pub who: String,
-    pub text: String,
+    pub who: Text,
+    pub text: Text,
     /// Seconds into it, and the voice's pitch.
     pub t: f32,
     pub voice: f32,
 }
 
 impl Said {
-    pub fn new(who: &str, text: String, voice: f32) -> Said {
-        Said { who: who.to_uppercase(), text, t: 0.0, voice }
+    pub fn new(who: Text, text: Text, voice: f32) -> Said {
+        Said { who, text, t: 0.0, voice }
     }
 
-    /// How long it takes to say.
+    /// How long it takes to say (by its English, whatever the language shown).
     pub fn length(&self) -> f32 {
-        (0.9 + self.text.chars().count() as f32 * 0.055).clamp(1.6, 5.0)
+        (0.9 + self.text.en.chars().count() as f32 * 0.055).clamp(1.6, 5.0)
     }
 
     /// One tick: a syllable every so often while it is said. False once it has been shown long
@@ -432,29 +456,60 @@ impl Said {
     }
 
     pub fn subtitle(&self) -> Subtitle {
-        Subtitle { speaker: Some(self.who.clone()), text: self.text.clone(), color: Some(Color::hex("#f2efe6")) }
+        Subtitle { speaker: Some(self.who.show().to_uppercase()), text: self.text.show(), color: Some(Color::hex("#f2efe6")) }
     }
 }
 
-/// A banner over play for a few seconds.
+/// A banner over play for a few seconds (its words made when shown).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Flash {
     pub kind: BannerKind,
-    pub title: String,
-    pub sub: Option<String>,
+    pub says: Says,
     pub age: f32,
+}
+
+/// What a banner says.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub enum Says {
+    /// A random event begins: its name (the event's id).
+    Event(String),
+    /// Vigilante: a level's call (the level, of how many), a level cleared, the last one done
+    /// (the cash the run earned), the run over early (why).
+    Call(usize, usize),
+    Cleared(usize),
+    Complete(i64),
+    Over(Text),
 }
 
 /// How long a banner shows (s).
 pub const FLASH: f32 = 3.5;
 
 impl Flash {
-    pub fn new(kind: BannerKind, title: &str, sub: Option<String>) -> Flash {
-        Flash { kind, title: title.into(), sub, age: 0.0 }
+    pub fn new(kind: BannerKind, says: Says) -> Flash {
+        Flash { kind, says, age: 0.0 }
     }
 
     pub fn banner(&self) -> Banner {
-        Banner { kind: self.kind, title: self.title.clone(), subtitle: self.sub.clone(), age: self.age, duration: FLASH }
+        let d = super::def().ok();
+        let vigilante =
+            || d.as_ref().and_then(|d| d.vigilante.as_ref()).map(|v| v.name().show().to_uppercase()).unwrap_or_default();
+        let (title, sub) = match &self.says {
+            Says::Event(id) => {
+                let e = d.as_ref().and_then(|d| d.event.iter().find(|e| &e.id == id));
+                (e.map(|e| e.name().show().to_uppercase()).unwrap_or_default(), None)
+            }
+            Says::Call(level, of) => (vigilante(), Some(tr!("activity.vigilante.banner.level", level = *level, of = *of))),
+            Says::Cleared(level) => {
+                (tr!("activity.vigilante.banner.cleared", level = *level), Some(tr!("activity.vigilante.banner.patched")))
+            }
+            // (The digits as they are: "$1250".)
+            Says::Complete(cash) => (
+                tr!("activity.vigilante.banner.complete", title = vigilante()),
+                Some(tr!("activity.vigilante.banner.earned", cash = cash.to_string())),
+            ),
+            Says::Over(why) => (tr!("activity.vigilante.banner.over", title = vigilante()), Some(why.show())),
+        };
+        Banner { kind: self.kind, title, subtitle: sub, age: self.age, duration: FLASH }
     }
 }
 
@@ -519,12 +574,12 @@ pub struct Getaway {
     pub robber: EntityId,
     pub step: RideStep,
     pub t: f32,
-    /// The shop (its name, its door, the road beside it), the drop-off (its name, a point on
-    /// its road).
+    /// The shop (its name, if a landmark's; its door, the road beside it), the drop-off (where,
+    /// as the radio says it; a point on its road).
     pub shop: String,
     pub door: Vec3,
     pub kerb: Vec3,
-    pub drop_name: String,
+    pub drop_name: Text,
     pub drop: Vec3,
     /// The car they ride in (None: on foot).
     pub car: Option<EntityId>,
@@ -585,8 +640,9 @@ pub struct EventState {
 /// What a tick of an event decided.
 enum Flow {
     On,
-    /// Finished: done (true) or not, the toast's words, then this many seconds of aftermath.
-    End(bool, String, f32),
+    /// Finished: done (true) or not, the note's words (none: nothing the player saw), then this
+    /// many seconds of aftermath.
+    End(bool, Text, f32),
 }
 
 impl Freeway {
@@ -680,7 +736,7 @@ impl Freeway {
             && live.over.is_none()
         {
             live.over = Some(after);
-            self.event_ended(&def, done, &words, events);
+            self.event_ended(&def, done, words, events);
         }
         if live.over.is_some_and(|t| t <= 0.0) {
             self.event_release(sim, live);
@@ -692,13 +748,13 @@ impl Freeway {
     }
 
     /// Done or not: the record, the toast, completion, a trial's outcome.
-    fn event_ended(&mut self, def: &EventDef, done: bool, words: &str, events: &mut Vec<SimEvent>) {
+    fn event_ended(&mut self, def: &EventDef, done: bool, words: Text, events: &mut Vec<SimEvent>) {
         let st = &mut self.activities.events;
         st.last = format!("{}: {}", def.id, if done { "done" } else { "failed" });
         if st.trial == Trial::Playing {
             st.trial = if done { Trial::Won } else { Trial::Lost };
         }
-        if words.is_empty() {
+        if words.en.is_empty() {
             // (It never came to anything the player saw.)
             return;
         }
@@ -711,7 +767,7 @@ impl Freeway {
             self.activities.events.failed += 1;
             events.push(SimEvent::Sound { cue: "mission.fail".into(), pos: None, gain: 0.6, pitch: 1.0 });
         }
-        self.note(if done { "star" } else { "info" }, &def.title, words);
+        self.note(if done { "star" } else { "info" }, def.name(), words);
     }
 
     /// Whether the street is free for something to happen (alive, nothing else on, no police
@@ -803,7 +859,7 @@ impl Freeway {
         };
         let Some(what) = what else { return false };
         let said = match &what {
-            Happening::Getaway(_) => e.line("beg").map(|t| Said::new(&e.speaker, t, 0.85)),
+            Happening::Getaway(_) => e.say("beg", 0.85),
             _ => None,
         };
         self.activities.events.on = Some(Live { id: e.id.clone(), age: 0.0, what, said, over: None });
@@ -811,7 +867,7 @@ impl Freeway {
         self.activities.events.bot = MissionBot::default();
         self.activities.events.away = None;
         if matches!(e.kind.as_str(), "getaway") {
-            self.activities.events.banner = Some(Flash::new(BannerKind::Info, &e.title.to_uppercase(), None));
+            self.activities.events.banner = Some(Flash::new(BannerKind::Info, Says::Event(e.id.clone())));
             events.push(SimEvent::Sound { cue: "mission.start".into(), pos: None, gain: 0.7, pitch: 1.0 });
         }
         true
@@ -1059,7 +1115,7 @@ impl Freeway {
         events: &mut Vec<SimEvent>,
         out: &mut BTreeMap<EntityId, InputFrame>,
     ) -> Flow {
-        let Some(city) = self.city.clone() else { return Flow::End(false, "The thief got away.".into(), 0.0) };
+        let Some(city) = self.city.clone() else { return Flow::End(false, Text::line("activity.purse.end.away", &[]), 0.0) };
         let me = Self::feet(sim);
         s.t += dt;
         detail(sim, s.owner, me);
@@ -1074,7 +1130,7 @@ impl Freeway {
             }
         }
         if !self.fate.alive() && !over {
-            return Flow::End(false, "The thief got away.".into(), 0.0);
+            return Flow::End(false, Text::line("activity.purse.end.away", &[]), 0.0);
         }
         // The thief, down a moment after the hit, then off empty-handed.
         if s.thief_down > 0.0 && thief_ok {
@@ -1090,7 +1146,7 @@ impl Freeway {
         match s.step {
             SnatchStep::Approach => {
                 if !owner_ok || !thief_ok {
-                    return Flow::End(false, String::new(), 0.0);
+                    return Flow::End(false, Text::default(), 0.0);
                 }
                 out.insert(s.owner, InputFrame::default());
                 let Some(of) = sim.feet(s.owner) else { return Flow::On };
@@ -1103,12 +1159,12 @@ impl Freeway {
                     crate::play::play_clip(sim, s.owner, "QUATERNIUS/Hit_Chest", pav_core::clips::ONCE);
                     set_idle(sim, s.owner, "MESH2MOTION/Help_One_Arm");
                     self.combat.hp.insert(s.thief.0, s.hp);
-                    *said = e.line("snatch").map(|t| Said::new(&e.speaker, t, 1.25));
+                    *said = e.say("snatch", 1.25);
                     self.peds.scare(sim, &city.walk, of, 9.0);
-                    self.activities.events.banner = Some(Flash::new(BannerKind::Info, &e.title.to_uppercase(), None));
+                    self.activities.events.banner = Some(Flash::new(BannerKind::Info, Says::Event(e.id.clone())));
                     events.push(SimEvent::Sound { cue: "mission.start".into(), pos: None, gain: 0.7, pitch: 1.0 });
                 } else if s.t > 12.0 {
-                    return Flow::End(false, String::new(), 0.0);
+                    return Flow::End(false, Text::default(), 0.0);
                 } else {
                     let f = walk_to(sim, &city, s.thief, of, e.run[0]);
                     out.insert(s.thief, f);
@@ -1130,8 +1186,8 @@ impl Freeway {
                     set_idle(sim, s.owner, &s.owner_idle.clone());
                     events.push(SimEvent::Sound { cue: "melee.hit".into(), pos: Some(at), gain: 0.8, pitch: 0.8 });
                 } else if sim.feet(s.thief).is_none_or(|f| f.distance(me) > e.escape) || s.t > e.wait {
-                    *said = e.line("gone").map(|t| Said::new(&e.speaker, t, 1.25));
-                    return Flow::End(false, "The thief got away.".into(), 4.0);
+                    *said = e.say("gone", 1.25);
+                    return Flow::End(false, Text::line("activity.purse.end.away", &[]), 4.0);
                 } else {
                     let f = s.runner.flee(sim, &city, s.thief, me, e.run, e.tire, dt);
                     out.insert(s.thief, f);
@@ -1143,9 +1199,9 @@ impl Freeway {
                     s.step = SnatchStep::Carry;
                     s.t = 0.0;
                     events.push(SimEvent::Sound { cue: "ui.pickup".into(), pos: None, gain: 1.0, pitch: 1.0 });
-                    self.note("cash", "Purse", "Give it back to its owner, or keep it.");
+                    self.note("cash", Text::line("activity.purse.name", &[]), Text::line("activity.purse.note", &[]));
                 } else if s.t > e.wait {
-                    return Flow::End(false, "Someone else picked the purse up.".into(), 0.0);
+                    return Flow::End(false, Text::line("activity.purse.end.taken", &[]), 0.0);
                 }
             }
             SnatchStep::Carry => {
@@ -1162,8 +1218,9 @@ impl Freeway {
                     self.pay(e.reward);
                     events.push(SimEvent::Sound { cue: "ui.cash".into(), pos: None, gain: 1.0, pitch: 1.0 });
                     crate::play::play_clip(sim, s.owner, "MESH2MOTION/Cheering_Two_Hands", pav_core::clips::ONCE);
-                    *said = e.line("thanks").map(|t| Said::new(&e.speaker, t, 1.25));
-                    return Flow::End(true, format!("You gave the purse back. +${}", e.reward), 4.0);
+                    *said = e.say("thanks", 1.25);
+                    let words = Text::line("activity.purse.end.given", &[("cash", e.reward.to_string().into())]);
+                    return Flow::End(true, words, 4.0);
                 }
                 let far = !owner_ok || sim.feet(s.owner).is_none_or(|f| Vec2::new(f.x - me.x, f.z - me.z).length() > KEEP_AWAY);
                 if far {
@@ -1171,7 +1228,7 @@ impl Freeway {
                     s.t = 0.0;
                     self.pay(e.keep);
                     events.push(SimEvent::Sound { cue: "ui.cash".into(), pos: None, gain: 1.0, pitch: 1.0 });
-                    return Flow::End(true, format!("You kept the purse. +${}", e.keep), 0.0);
+                    return Flow::End(true, Text::line("activity.purse.end.kept", &[("cash", e.keep.to_string().into())]), 0.0);
                 }
             }
             SnatchStep::After => {}
@@ -1194,11 +1251,12 @@ impl Freeway {
                 let x = Anchor::parse(a).ok()?;
                 let (door, _) = anchor::foot(&city, &x)?;
                 let (kerb, _) = anchor::car(&city, &x)?;
+                // (None but a landmark's: "the shop" when shown.)
                 let name = match &x {
                     Anchor::Landmark(k, _) => city.def.landmark.iter().find(|l| &l.key == k).map(|l| l.name.clone()),
                     _ => None,
                 }
-                .unwrap_or_else(|| "the shop".into());
+                .unwrap_or_default();
                 Some((dist(door), name, door, kerb))
             })
             .filter(|(d, ..)| forced || (e.reach[0]..e.reach[1]).contains(d))
@@ -1208,7 +1266,7 @@ impl Freeway {
         if !crate::world::ground_loaded(sim, door) {
             return None;
         }
-        let drops: Vec<(String, Vec3)> = e
+        let drops: Vec<(Text, Vec3)> = e
             .drops
             .iter()
             .filter_map(|a| {
@@ -1261,15 +1319,17 @@ impl Freeway {
         events: &mut Vec<SimEvent>,
         out: &mut BTreeMap<EntityId, InputFrame>,
     ) -> Flow {
-        let Some(city) = self.city.clone() else { return Flow::End(false, "The robber found another ride.".into(), 0.0) };
+        let Some(city) = self.city.clone() else {
+            return Flow::End(false, Text::line("activity.getaway.end.other_ride", &[]), 0.0);
+        };
         let me = self.player_point(sim);
         g.t += dt;
         detail(sim, g.robber, me);
         if gone_or_dead(sim, g.robber) {
-            return if over { Flow::On } else { Flow::End(false, "The robber is gone.".into(), 0.0) };
+            return if over { Flow::On } else { Flow::End(false, Text::line("activity.getaway.end.gone", &[]), 0.0) };
         }
         if !self.fate.alive() && !over {
-            return Flow::End(false, "The robber got away without you.".into(), 0.0);
+            return Flow::End(false, Text::line("activity.getaway.end.without", &[]), 0.0);
         }
         let mine = self.drive.vehicle().filter(|c| !self.police_car(sim, *c));
         let riding = sim.state.entities.get(g.robber).and_then(|x| x.character.as_ref()).and_then(|c| c.riding);
@@ -1287,8 +1347,8 @@ impl Freeway {
                     g.car = Some(c.id);
                     set_idle(sim, g.robber, "MESH2MOTION/Idle_A");
                 } else if g.t > e.wait || Vec2::new(rf.x - me.x, rf.z - me.z).length() > 240.0 {
-                    *said = e.line("gone").map(|t| Said::new(&e.speaker, t, 0.85));
-                    return Flow::End(false, "The robber found another ride.".into(), 3.0);
+                    *said = e.say("gone", 0.85);
+                    return Flow::End(false, Text::line("activity.getaway.end.other_ride", &[]), 3.0);
                 }
             }
             RideStep::Board => {
@@ -1299,9 +1359,9 @@ impl Freeway {
                 if riding == Some(car) {
                     g.step = RideStep::Ride;
                     g.t = 0.0;
-                    *said = e.line("board").map(|t| Said::new(&e.speaker, t, 0.85));
+                    *said = e.say("board", 0.85);
                     self.heat.raise(e.stars, rf);
-                    self.heat.news = Some("Getaway car spotted".into());
+                    self.heat.news = Some(Text::line("activity.getaway.news", &[]));
                     return Flow::On;
                 }
                 let Some(c) = Car::read(sim, car) else {
@@ -1319,7 +1379,7 @@ impl Freeway {
                 } else if (Vec2::new(door.x - rf.x, door.z - rf.z).length() < DOOR_REACH || g.t > 7.0) && c.vel.length() < 4.0 {
                     if !board(sim, g.robber, car) {
                         // No seat for them: they give up.
-                        return Flow::End(false, "There was no room for the robber.".into(), 0.0);
+                        return Flow::End(false, Text::line("activity.getaway.end.no_room", &[]), 0.0);
                     }
                 } else {
                     let f = walk_to(sim, &city, g.robber, door, e.run[0]);
@@ -1335,7 +1395,7 @@ impl Freeway {
                     // The player got out (or into a police car): out after them.
                     sim.exit_vehicle(g.robber, car);
                     g.car = None;
-                    *said = e.line("wait").map(|t| Said::new(&e.speaker, t, 0.85));
+                    *said = e.say("wait", 0.85);
                 }
                 if aboard {
                     g.behind = 0.0;
@@ -1352,13 +1412,20 @@ impl Freeway {
                         g.car = None;
                         self.pay(e.reward);
                         events.push(SimEvent::Sound { cue: "ui.cash".into(), pos: None, gain: 1.0, pitch: 1.0 });
-                        *said = e.line("thanks").map(|t| Said::new(&e.speaker, t, 0.85));
-                        let (prep, name) = split_place(&g.drop_name);
-                        return Flow::End(true, format!("You dropped the robber off {prep} {name}. +${}", e.reward), 5.0);
+                        *said = e.say("thanks", 0.85);
+                        // (A place without a preposition of its own, "downtown": "off at downtown".)
+                        let own = split_place(&g.drop_name.en).1 != g.drop_name.en;
+                        let args = [("place", g.drop_name.clone().into()), ("cash", e.reward.to_string().into())];
+                        let words = if own {
+                            Text::line("activity.getaway.end.dropped", &args)
+                        } else {
+                            Text::line("activity.getaway.end.dropped_at", &args)
+                        };
+                        return Flow::End(true, words, 5.0);
                     }
                     if at_drop && !g.told {
                         g.told = true;
-                        *said = e.line("heat").map(|t| Said::new(&e.speaker, t, 0.85));
+                        *said = e.say("heat", 0.85);
                     } else if !at_drop {
                         g.told = false;
                     }
@@ -1367,7 +1434,7 @@ impl Freeway {
                     let far = Vec2::new(rf.x - me.x, rf.z - me.z).length() > e.escape;
                     g.behind = if far { g.behind + dt } else { 0.0 };
                     if g.behind > BEHIND_FOR {
-                        return Flow::End(false, "You left the robber behind.".into(), 0.0);
+                        return Flow::End(false, Text::line("activity.getaway.end.left", &[]), 0.0);
                     }
                     let car = mine.and_then(|c| Car::read(sim, c));
                     match car {
@@ -1598,37 +1665,38 @@ impl Freeway {
                 });
             }
         };
-        let marker = |ui: &mut UiModel, p: Vec3, icon: BlipIcon, hex: &str, label: &str| {
-            ui.markers.push(ScreenMarker { pos: p, icon, color: Color::hex(hex), label: Some(label.into()), distance: true });
+        let marker = |ui: &mut UiModel, p: Vec3, icon: BlipIcon, hex: &str, label: String| {
+            ui.markers.push(ScreenMarker { pos: p, icon, color: Color::hex(hex), label: Some(label), distance: true });
         };
-        let objective = |ui: &mut UiModel, text: &str| {
+        let objective = |ui: &mut UiModel, text: String| {
             if let Some(h) = &mut ui.hud {
-                h.objective = Some(text.into());
+                h.objective = Some(text);
             }
         };
         match &live.what {
             Happening::Snatch(s) => match s.step {
                 SnatchStep::Approach => {}
                 SnatchStep::Run => {
-                    objective(ui, "Chase down the ~r~purse snatcher~s~.");
+                    objective(ui, tr!("activity.purse.objective.chase"));
                     if let Some(f) = sim.feet(s.thief) {
                         blip(ui, f, BlipIcon::Enemy, "#e8423f", true);
-                        marker(ui, f + Vec3::Y * 2.2, BlipIcon::Enemy, "#e8423f", "Thief");
+                        marker(ui, f + Vec3::Y * 2.2, BlipIcon::Enemy, "#e8423f", tr!("activity.purse.marker.thief"));
                     }
                 }
                 SnatchStep::Purse => {
-                    objective(ui, "Pick up the ~g~purse~s~.");
+                    objective(ui, tr!("activity.purse.objective.pick_up"));
                     blip(ui, s.purse, BlipIcon::Collectible, "#6fe28a", true);
-                    marker(ui, s.purse + Vec3::Y * 1.2, BlipIcon::Collectible, "#6fe28a", "Purse");
+                    marker(ui, s.purse + Vec3::Y * 1.2, BlipIcon::Collectible, "#6fe28a", tr!("activity.purse.name"));
                     draw.prims.push(purse_prim(s.purse, self.ui_time));
                 }
                 SnatchStep::Carry => {
-                    objective(ui, "Give the purse back to ~b~its owner~s~, or walk off with it.");
+                    objective(ui, tr!("activity.purse.objective.give"));
                     if let Some(f) = sim.feet(s.owner) {
                         blip(ui, f, BlipIcon::Ally, "#3d8bff", false);
-                        marker(ui, f + Vec3::Y * 2.2, BlipIcon::Ally, "#3d8bff", "Owner");
+                        marker(ui, f + Vec3::Y * 2.2, BlipIcon::Ally, "#3d8bff", tr!("activity.purse.marker.owner"));
                         if Vec2::new(f.x - me.x, f.z - me.z).length() < GIVE_REACH && self.drive.vehicle().is_none() {
-                            ui.prompts.push(Prompt { button: PadButton::Right, label: "Give back the purse".into(), hold: None });
+                            let label = tr!("activity.purse.give");
+                            ui.prompts.push(Prompt { button: PadButton::Right, label, hold: None });
                         }
                     }
                 }
@@ -1639,21 +1707,27 @@ impl Freeway {
                 let rf = sim.feet(g.robber).unwrap_or(g.door);
                 match g.step {
                     RideStep::Wait | RideStep::Board => {
-                        objective(ui, &format!("A ~b~robber~s~ outside {} needs a getaway driver: stop by them.", g.shop));
+                        let shop = if g.shop.is_empty() { tr!("activity.getaway.shop") } else { g.shop.clone() };
+                        objective(ui, tr!("activity.getaway.objective.wait", shop = shop));
                         blip(ui, rf, BlipIcon::Activity, "#3d8bff", true);
-                        marker(ui, rf + Vec3::Y * 2.2, BlipIcon::Activity, "#3d8bff", "Robber");
+                        marker(ui, rf + Vec3::Y * 2.2, BlipIcon::Activity, "#3d8bff", tr!("activity.getaway.marker.robber"));
                         if g.kerb.distance(me) < 150.0 {
                             draw.prims.push(ring(g.kerb, 3.0, Color::hex("#3d8bff")));
                         }
                     }
                     RideStep::Ride if riding.is_some() && riding == self.drive.vehicle() => {
                         if self.heat.stars > 0 {
-                            objective(ui, "Lose the cops.");
+                            objective(ui, tr!("activity.getaway.objective.cops"));
                         } else {
-                            let (prep, name) = split_place(&g.drop_name);
-                            objective(ui, &format!("Drop the robber off {prep} ~y~{name}~s~."));
+                            objective(ui, tr!("activity.getaway.objective.drop", place = place_marked(&g.drop_name)));
                             blip(ui, g.drop, BlipIcon::Objective, "#ffd23f", true);
-                            marker(ui, g.drop + Vec3::Y * 2.0, BlipIcon::Objective, "#ffd23f", "Drop-off");
+                            marker(
+                                ui,
+                                g.drop + Vec3::Y * 2.0,
+                                BlipIcon::Objective,
+                                "#ffd23f",
+                                tr!("activity.getaway.marker.drop"),
+                            );
                             if g.drop.distance(me) < 160.0 {
                                 draw.prims.push(ring(g.drop, 4.5, Color::hex("#ffd23f")));
                             }
@@ -1663,13 +1737,13 @@ impl Freeway {
                         objective(
                             ui,
                             if self.drive.vehicle().is_some() {
-                                "Wait for the ~b~robber~s~ to get in."
+                                tr!("activity.getaway.objective.board")
                             } else {
-                                "Get a car: the ~b~robber~s~ follows you."
+                                tr!("activity.getaway.objective.car")
                             },
                         );
                         blip(ui, rf, BlipIcon::Ally, "#3d8bff", true);
-                        marker(ui, rf + Vec3::Y * 2.2, BlipIcon::Ally, "#3d8bff", "Robber");
+                        marker(ui, rf + Vec3::Y * 2.2, BlipIcon::Ally, "#3d8bff", tr!("activity.getaway.marker.robber"));
                     }
                     RideStep::Off => {}
                 }
@@ -1725,9 +1799,22 @@ fn board(sim: &mut Sim, who: EntityId, car: EntityId) -> bool {
     (1..=seats).any(|k| sim.enter_vehicle_seat(who, car, k))
 }
 
-/// Where a place is, as the radio says it ("on Sunset Row", "near the pier", "in Los Mirados").
-pub(crate) fn place_name(city: &City, p: Vec3) -> String {
-    crate::radio::def().map(|d| d.places.name(city, p)).unwrap_or_else(|_| "at the drop-off".into())
+/// Where a place is, as the radio says it ("on Sunset Row", "near the pier", "in Los Mirados"):
+/// its line (`radio.place.*`).
+pub(crate) fn place_name(city: &City, p: Vec3) -> Text {
+    crate::radio::def().map(|d| d.places.text(city, p)).unwrap_or_else(|_| Text::line("activity.place.unknown", &[]))
+}
+
+/// A place (`place_name`) in a line, its name in yellow: after its preposition when it shows as
+/// its English ("in ~y~Los Mirados~s~", as `split_place` reads it), else all of it.
+fn place_marked(place: &Text) -> String {
+    let shown = place.show();
+    if shown == place.en {
+        let (prep, name) = split_place(&place.en);
+        format!("{prep} ~y~{name}~s~")
+    } else {
+        format!("~y~{shown}~s~")
+    }
 }
 
 /// A place's phrase split into its preposition and the name ("in Los Mirados": "in", "Los

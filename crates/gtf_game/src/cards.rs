@@ -295,18 +295,33 @@ impl Freeway {
         }
         let d = def().ok()?;
         let (id, card, hints) = match self.intro_card() {
-            Some(c) => (
-                format!("intro/{}", c.who),
-                LoadingCard { heading: c.heading.clone(), tip: c.line.clone(), progress: -1.0, tag: Some(String::new()) },
-                vec![
-                    Prompt { button: PadButton::South, label: "Next".into(), hold: None },
-                    Prompt { button: PadButton::East, label: "Skip".into(), hold: None },
-                ],
-            ),
+            Some(c) => {
+                let at = format!("card.intro.{}", crate::lines::key_id(&c.who));
+                // (A heading that is a name, a protagonist's, shows as it is.)
+                let heading = if is_name(&c.heading, &pav_core::lines::book().names) {
+                    c.heading.clone()
+                } else {
+                    crate::lines::data(&format!("{at}.heading"), &c.heading)
+                };
+                let tip = crate::lines::data(&format!("{at}.line"), &c.line);
+                (
+                    format!("intro/{}", c.who),
+                    LoadingCard { heading, tip, progress: -1.0, tag: Some(String::new()) },
+                    vec![
+                        Prompt { button: PadButton::South, label: crate::tr!("menu.hint.next"), hold: None },
+                        Prompt { button: PadButton::East, label: crate::tr!("menu.hint.skip"), hold: None },
+                    ],
+                )
+            }
             None => {
-                let tip = d.loading.tips.get(self.cards.shown % d.loading.tips.len().max(1)).cloned().unwrap_or_default();
+                let i = self.cards.shown % d.loading.tips.len().max(1);
+                let tip =
+                    d.loading.tips.get(i).map(|t| crate::lines::data(&format!("card.loading.tip.{i}"), t)).unwrap_or_default();
                 let progress = (self.cards.t / LOADING_SECS).clamp(0.0, 1.0);
-                ("loading".to_string(), LoadingCard { heading: "PALOMA BAY".into(), tip, progress, tag: None }, Vec::new())
+                // (The city's name, as it is. The word before the tip is the game's: the kit's own
+                // is English.)
+                let card = LoadingCard { heading: "PALOMA BAY".into(), tip, progress, tag: Some(crate::tr!("card.loading.tag")) };
+                ("loading".to_string(), card, Vec::new())
             }
         };
         Some(Screen {
@@ -321,5 +336,29 @@ impl Freeway {
     }
 }
 
-/// The book's lines made from `content/freeway/frontend.toml` (the title, menus and cards' words): see `crate::lines`.
-pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+/// Whether a card's heading is one of the names the book keeps (a protagonist's: not a line).
+fn is_name(heading: &str, names: &[String]) -> bool {
+    names.iter().any(|n| n.eq_ignore_ascii_case(heading.trim()))
+}
+
+/// The book's lines made from `content/freeway/frontend.toml`: each intro card's heading
+/// (`card.intro.<who>.heading`, unless it is a name) and line (`card.intro.<who>.line`), and
+/// the loading cards' tips (`card.loading.tip.<i>`).
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    for c in &d.intro {
+        let at = format!("card.intro.{}", crate::lines::key_id(&c.who));
+        if !is_name(&c.heading, &b.names) {
+            b.add(format!("{at}.heading"), &c.heading, Some("The new game's intro: a card's big heading."));
+        }
+        let note = if c.who == "crew" {
+            "The new game's intro: the job the three protagonists plan."
+        } else {
+            "The new game's intro: who the protagonist is; the yellow word names their special ability."
+        };
+        b.add(format!("{at}.line"), &c.line, Some(note));
+    }
+    for (i, tip) in d.loading.tips.iter().enumerate() {
+        b.add(format!("card.loading.tip.{i}"), tip, Some("A tip on the loading card, on the way into play."));
+    }
+}

@@ -14,6 +14,7 @@ use pav_core::sim::Sim;
 
 use crate::fate::Fate;
 use crate::heat::{Crime, Heat};
+use crate::lines::Text;
 use crate::{Freeway, camera, combat, drive, fate, peds, police, traffic};
 
 /// The weapon to fire from a vehicle: the one in hand if it can be, else the first that can
@@ -749,7 +750,7 @@ impl Freeway {
         self.peds.phoning(sim, &callers);
         if cleared {
             self.police.stand_down();
-            self.note("police", "Lost them", "The police have given up the search.");
+            self.note("police", Text::line("note.police_lost.title", &[]), Text::line("note.police_lost.body", &[]));
         }
         // Paloma Customs: a car brought to the door while the police are not looking comes out
         // resprayed and repaired, and the heat is over.
@@ -768,9 +769,12 @@ impl Freeway {
                 self.police.stand_down();
                 self.resprays += 1;
                 events.push(SimEvent::Sound { cue: "ui.cash".into(), pos: None, gain: 1.0, pitch: 1.0 });
-                self.note("garage", "Paloma Customs", &format!("New paint, no questions. -${}", fate::RESPRAY_FEE));
+                // (The garage's name, as it is.)
+                let done = Text::line("note.respray.done", &[("fee", fate::RESPRAY_FEE.into())]);
+                self.note("garage", Text::raw("Paloma Customs"), done);
             } else if !self.told_price {
-                self.note("garage", "Paloma Customs", &format!("A respray is ${}.", fate::RESPRAY_FEE));
+                let price = Text::line("note.respray.price", &[("fee", fate::RESPRAY_FEE.into())]);
+                self.note("garage", Text::raw("Paloma Customs"), price);
                 self.told_price = true;
             }
         } else if self.told_price && self.drive.vehicle().is_none() {
@@ -781,7 +785,7 @@ impl Freeway {
         }
         if let Some(news) = self.heat.news.take() {
             let stars = "★".repeat(self.heat.stars as usize);
-            self.note("police", &format!("WANTED {stars}"), &news);
+            self.note("police", Text::line("note.wanted.title", &[("stars", stars.into())]), news);
         }
         // Scanner chatter under everything at 2★ and up: the squelch, a dispatcher's line (a code,
         // a unit, where the police last saw the player: its babble and its words), the squelch.

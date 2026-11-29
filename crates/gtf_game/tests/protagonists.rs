@@ -116,7 +116,7 @@ fn the_wheel_will_not_switch_mid_chase() {
     s.run(30, &InputFrame::default());
     let g = game(&s);
     assert!(g.crew.switch.is_none() && g.crew.key() == "dez", "no switch while wanted");
-    assert!(g.notes.iter().any(|n| n.title == "Not now"), "the note says why");
+    assert!(g.notes.iter().any(|n| n.title.en == "Not now"), "the note says why");
 }
 
 #[test]

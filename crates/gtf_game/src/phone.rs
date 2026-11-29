@@ -14,43 +14,79 @@ use pav_core::sim::Sim;
 use serde::{Deserialize, Serialize};
 
 use crate::Freeway;
+use crate::lines::{Text, key_id};
 use crate::pad::Nav;
+use crate::tr;
 
-/// The home screen's tiles: id, label, icon.
-pub const APPS: [(&str, &str, &str); 9] = [
-    ("contacts", "Contacts", "contacts"),
-    ("messages", "Messages", "messages"),
-    ("camera", "Camera", "camera"),
-    ("map", "Map", "map"),
-    ("jobs", "Jobs", "jobs"),
-    ("radio", "Radio", "music"),
-    ("settings", "Settings", "settings"),
-    ("gallery", "Gallery", "star"),
-    ("lifehakr", "LifeHakr", "info"),
+/// The home screen's tiles: id, icon (`app_name` is the label).
+pub const APPS: [(&str, &str); 9] = [
+    ("contacts", "contacts"),
+    ("messages", "messages"),
+    ("camera", "camera"),
+    ("map", "map"),
+    ("jobs", "jobs"),
+    ("radio", "music"),
+    ("settings", "settings"),
+    ("gallery", "star"),
+    ("lifehakr", "info"),
 ];
+
+/// An app's name, on its tile and over its screen (the phone's own on the home screen).
+pub fn app_name(id: &str) -> String {
+    match id {
+        "contacts" => tr!("phone.app.contacts"),
+        "messages" => tr!("phone.app.messages"),
+        "camera" => tr!("phone.app.camera"),
+        "map" => tr!("phone.app.map"),
+        "jobs" => tr!("phone.app.jobs"),
+        "radio" => tr!("phone.app.radio"),
+        "settings" => tr!("phone.app.settings"),
+        "gallery" => tr!("phone.app.gallery"),
+        // (A made-up app: its name as it is.)
+        "lifehakr" => "LifeHakr".into(),
+        _ => tr!("phone.title"),
+    }
+}
 
 /// LifeHakr's tips.
-const TIPS: [&str; 8] = [
-    "Save on gas: drive downhill everywhere.",
-    "Productivity hack: a two-hour commute is two hours of podcasts.",
-    "Ten habits of people who own a freeway. Number four: tolls.",
-    "Cold showers build character. So does a cold apartment.",
-    "Why rent when you can sleep in your car? Equity!",
-    "Manifest your dream car. Then repossess it.",
-    "Networking tip: everyone at the diner is a contact.",
-    "Mindfulness: be present. Especially when the police arrive.",
-];
+fn tips() -> [String; 8] {
+    [
+        tr!("phone.lifehakr.gas"),
+        tr!("phone.lifehakr.commute"),
+        tr!("phone.lifehakr.habits"),
+        tr!("phone.lifehakr.showers"),
+        tr!("phone.lifehakr.rent"),
+        tr!("phone.lifehakr.manifest"),
+        tr!("phone.lifehakr.networking"),
+        tr!("phone.lifehakr.mindfulness"),
+    ]
+}
 
 /// How far a photo reaches (m), and how near the middle of the frame its subject must be.
 const PHOTO_RANGE: f32 = 60.0;
 const PHOTO_CONE: f32 = 12.0;
 
-/// A text message.
+/// A text message: who sent it (a contact's name) and its words, kept as a line.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Message {
     pub from: String,
-    pub body: String,
+    #[serde(deserialize_with = "text_or_words")]
+    pub body: Text,
     pub read: bool,
+}
+
+/// A message's words: a line, or (a save from before lines) the words themselves.
+fn text_or_words<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Text, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Line(Text),
+        Words(String),
+    }
+    Ok(match Either::deserialize(d)? {
+        Either::Line(t) => t,
+        Either::Words(s) => Text::raw(s),
+    })
 }
 
 /// A photo in the gallery (what it shows, not pixels).
@@ -82,8 +118,8 @@ pub struct Phone {
 }
 
 impl Phone {
-    /// A text arrives.
-    pub fn receive(&mut self, from: &str, body: &str) {
+    /// A text arrives (its words a line, `Text::data`, or as they are).
+    pub fn receive(&mut self, from: &str, body: impl Into<Text>) {
         self.messages.insert(0, Message { from: from.into(), body: body.into(), read: false });
         self.messages.truncate(30);
     }
@@ -109,9 +145,11 @@ impl Phone {
 pub const TAKES: u32 = pad::UP | pad::DOWN | pad::LEFT | pad::RIGHT | pad::SOUTH | pad::EAST | pad::R2;
 
 impl Freeway {
-    /// A text message: into the phone, with a notification.
-    pub(crate) fn text_message(&mut self, from: &str, body: &str) {
-        self.phone.receive(from, body);
+    /// A text message: into the phone, with a notification. `body` is a line (`Text::data` for a
+    /// mission's text) or words shown as they are.
+    pub(crate) fn text_message(&mut self, from: &str, body: impl Into<Text>) {
+        let body = body.into();
+        self.phone.receive(from, body.clone());
         self.note("messages", from, body);
     }
 
@@ -129,7 +167,10 @@ impl Freeway {
             if let Some(c) = &d.contact
                 && !v.iter().any(|x| &x.0 == c)
             {
-                v.push((c.clone(), d.names.get(c).cloned().unwrap_or_else(|| c.to_uppercase())));
+                // (The name the mission's subtitles give them.)
+                let id = format!("{}.name.{}", d.line_id(), key_id(c));
+                let name = d.names.get(c).map(|n| crate::lines::data(&id, n)).unwrap_or_else(|| c.to_uppercase());
+                v.push((c.clone(), name));
             }
         }
         v.push(("customs".into(), "Paloma Customs".into()));
@@ -146,11 +187,12 @@ impl Freeway {
     }
 
     /// The missions the jobs app lists, nearest first.
-    fn jobs(&self, from: Vec3) -> Vec<(String, String, Vec3)> {
-        let mut v: Vec<(String, String, Vec3)> = self
+    fn jobs(&self, from: Vec3) -> Vec<(String, Text, Vec3)> {
+        let title = |d: &crate::missions::MissionDef| Text::data(format!("{}.title", d.line_id()), d.title.clone());
+        let mut v: Vec<(String, Text, Vec3)> = self
             .open_missions()
             .into_iter()
-            .filter_map(|(k, p)| crate::missions::get(&k).ok().map(|d| (k, d.title.clone(), p)))
+            .filter_map(|(k, p)| crate::missions::get(&k).ok().map(|d| (k, title(&d), p)))
             .collect();
         v.sort_by(|a, b| a.2.distance(from).total_cmp(&b.2.distance(from)));
         v
@@ -261,13 +303,13 @@ impl Freeway {
                             log::warn!("{e:#}");
                         }
                     }
-                    _ => self.note("contacts", &name, "Not now. I'll call you."),
+                    _ => self.note("contacts", name, Text::line("phone.contact.busy", &[])),
                 }
             }
             "map" => {
                 if let Some((name, p)) = self.places(feet).get(i).cloned() {
                     self.front.waypoint = Some(p);
-                    self.note("map", "Waypoint", &name);
+                    self.note("map", Text::line("phone.waypoint", &[]), name);
                     self.phone.close();
                 }
             }
@@ -280,7 +322,7 @@ impl Freeway {
                 let i = i - self.vigilante_job(sim).is_some() as usize;
                 if let Some((_, title, p)) = self.jobs(feet).get(i).cloned() {
                     self.front.waypoint = Some(Vec2::new(p.x, p.z));
-                    self.note("jobs", "Waypoint", &title);
+                    self.note("jobs", Text::line("phone.waypoint", &[]), title);
                     self.phone.close();
                 }
             }
@@ -349,48 +391,59 @@ impl Freeway {
         let row = |t: String, d: String| PhoneRow { title: t, detail: d };
         let metres = |p: Vec2| {
             let d = p.distance(Vec2::new(feet.x, feet.z));
-            if d >= 1000.0 { format!("{:.1} km", d / 1000.0) } else { format!("{d:.0} m") }
+            if d >= 1000.0 {
+                tr!("phone.distance.km", km = format!("{:.1}", d / 1000.0))
+            } else {
+                tr!("phone.distance.m", m = d.round() as i64)
+            }
         };
         match self.phone.app.as_str() {
-            "contacts" => self.contacts().into_iter().map(|(_, n)| row(n, "Call".into())).collect(),
+            "contacts" => self.contacts().into_iter().map(|(_, n)| row(n, tr!("phone.contacts.call"))).collect(),
             "messages" => match self.phone.reading.and_then(|i| self.phone.messages.get(i)) {
-                Some(m) => vec![row(m.from.clone(), m.body.clone())],
-                None if self.phone.messages.is_empty() => vec![row("No messages".into(), String::new())],
+                Some(m) => vec![row(m.from.clone(), m.body.show())],
+                None if self.phone.messages.is_empty() => vec![row(tr!("phone.messages.none"), String::new())],
                 None => self
                     .phone
                     .messages
                     .iter()
-                    .map(|m| row(format!("{}{}", if m.read { "" } else { "● " }, m.from), m.body.chars().take(40).collect()))
+                    .map(|m| {
+                        row(format!("{}{}", if m.read { "" } else { "● " }, m.from), m.body.show().chars().take(40).collect())
+                    })
                     .collect(),
             },
             "map" => self.places(feet).into_iter().map(|(n, p)| row(n, metres(p))).collect(),
             "jobs" => {
                 let mut v: Vec<PhoneRow> =
-                    self.jobs(feet).into_iter().map(|(_, t, p)| row(t, metres(Vec2::new(p.x, p.z)))).collect();
+                    self.jobs(feet).into_iter().map(|(_, t, p)| row(t.show(), metres(Vec2::new(p.x, p.z)))).collect();
                 if let Some((t, d)) = self.vigilante_job(sim) {
                     v.insert(0, row(t, d));
                 }
-                if v.is_empty() { vec![row("Nothing on right now".into(), String::new())] } else { v }
+                if v.is_empty() { vec![row(tr!("phone.jobs.none"), String::new())] } else { v }
             }
             "radio" => {
                 let mut v: Vec<PhoneRow> = crate::radio::def()
                     .map(|d| d.station.iter().map(|s| row(s.name.clone(), s.freq.clone())).collect())
                     .unwrap_or_default();
-                v.push(row("Off".into(), String::new()));
+                v.push(row(tr!("hud.radio.off"), String::new()));
                 v
             }
             "gallery" => {
                 if self.phone.gallery.is_empty() {
-                    vec![row("No photos yet".into(), String::new())]
+                    vec![row(tr!("phone.gallery.none"), String::new())]
                 } else {
                     self.phone
                         .gallery
                         .iter()
-                        .map(|p| row(p.clock.clone(), format!("{} in frame · {}", p.subjects, metres(p.at))))
+                        .map(|p| {
+                            row(
+                                p.clock.clone(),
+                                format!("{} · {}", tr!("phone.gallery.in_frame", count = p.subjects), metres(p.at)),
+                            )
+                        })
                         .collect()
                 }
             }
-            "lifehakr" => TIPS.iter().map(|t| row((*t).into(), String::new())).collect(),
+            "lifehakr" => tips().into_iter().map(|t| row(t, String::new())).collect(),
             _ => Vec::new(),
         }
     }
@@ -403,12 +456,12 @@ impl Freeway {
         let feet = Self::feet(sim);
         let clock = crate::daytime::format_time(self.sky.hour);
         let app = self.phone.app.as_str();
-        let title = APPS.iter().find(|a| a.0 == app).map_or("Phone", |a| a.1).to_string();
+        let title = app_name(app);
         let tiles = if app == "home" {
             APPS.iter()
-                .map(|(id, label, icon)| PhoneTile {
+                .map(|(id, icon)| PhoneTile {
                     id: (*id).into(),
-                    label: (*label).into(),
+                    label: app_name(id),
                     icon: (*icon).into(),
                     badge: if *id == "messages" { self.phone.unread() } else { 0 },
                 })
@@ -417,12 +470,25 @@ impl Freeway {
             Vec::new()
         };
         let rows = if app == "camera" {
-            vec![PhoneRow { title: "Take a photo".into(), detail: format!("{} taken", self.phone.photos) }]
+            vec![PhoneRow { title: tr!("phone.camera.take"), detail: tr!("phone.camera.taken", count = self.phone.photos) }]
         } else if app == "home" {
             Vec::new()
         } else {
             self.app_rows(sim, feet)
         };
         Some(PhoneUi { app: app.into(), title, tiles, rows, focus: self.phone.focus, clock })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_text_kept_in_an_older_save_still_reads() {
+        let m: Message = serde_json::from_str(r#"{"from":"mack","body":"Remember the plan.","read":false}"#).unwrap();
+        assert_eq!((m.body.id.as_str(), m.body.en.as_str()), ("", "Remember the plan."));
+        let again: Message = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+        assert_eq!(again.body, m.body);
     }
 }

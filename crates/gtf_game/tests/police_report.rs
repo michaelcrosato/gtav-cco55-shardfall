@@ -172,7 +172,7 @@ fn escape_report() {
         }
         let last = seen_note;
         for n in g.notes.iter().filter(|n| n.id > last) {
-            eprintln!("  t{:.1} note {}: {}", t as f32 / 60.0, n.title, n.body);
+            eprintln!("  t{:.1} note {}: {}", t as f32 / 60.0, n.title.en, n.body.en);
             seen_note = n.id;
         }
         if t % 60 == 0 || !g.fate.alive() {

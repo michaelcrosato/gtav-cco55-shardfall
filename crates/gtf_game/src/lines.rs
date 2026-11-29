@@ -59,13 +59,15 @@ pub struct Text {
     pub args: Vec<(String, TextArg)>,
 }
 
-/// A blank's value in a [`Text`].
+/// A blank's value in a [`Text`]: a number, words shown as they are, or another line (a place,
+/// a name the book has), shown in the player's language too.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum TextArg {
     Int(i64),
     Num(f64),
     Text(String),
+    Line(Box<Text>),
 }
 
 impl Text {
@@ -94,6 +96,7 @@ impl Text {
             return data(&self.id, &self.en);
         }
         let args: Vec<(&str, Arg)> = self.args.iter().map(|(k, v)| (k.as_str(), v.to_arg())).collect();
+        // (A blank that is a line is made into words first, in the same language.)
         if pav_core::lines::book().lines.contains_key(&self.id) { logical(&self.id, &args) } else { self.en.clone() }
     }
 }
@@ -116,7 +119,14 @@ impl TextArg {
             TextArg::Int(i) => Arg::Int(*i),
             TextArg::Num(n) => Arg::Num(*n),
             TextArg::Text(t) => Arg::Text(t.clone()),
+            TextArg::Line(t) => Arg::Text(t.show()),
         }
+    }
+}
+
+impl From<Text> for TextArg {
+    fn from(v: Text) -> Self {
+        TextArg::Line(Box::new(v))
     }
 }
 
@@ -174,6 +184,7 @@ pub fn english(id: &str, args: &[(&str, TextArg)]) -> String {
                 TextArg::Int(i) => *i as f64,
                 TextArg::Num(n) => *n,
                 TextArg::Text(t) => t.parse().unwrap_or(0.0),
+                TextArg::Line(t) => t.en.parse().unwrap_or(0.0),
             });
             let form = pav_core::lines::plural_category("en", n);
             forms.get(form).or_else(|| forms.get("other")).cloned().unwrap_or_default()
@@ -185,6 +196,7 @@ pub fn english(id: &str, args: &[(&str, TextArg)]) -> String {
             TextArg::Int(i) => pav_core::lines::format_int("en", *i),
             TextArg::Num(n) => pav_core::lines::format_number("en", *n),
             TextArg::Text(t) => t.clone(),
+            TextArg::Line(t) => t.en.clone(),
         };
         out = out.replace(&format!("{{{k}}}"), &s);
     }
@@ -232,6 +244,8 @@ struct Part {
 
 /// Lines made from the game data (ids in `docs/gtf/LANGUAGES.md`).
 fn data_lines(b: &mut Book) {
+    // The UI kit's own words (the map's legend, toggles, the loading card).
+    pav_core::present::kit_lines(b);
     crate::missions::add_lines(b);
     crate::activities::add_lines(b);
     crate::attract::add_lines(b);
@@ -310,5 +324,12 @@ mod tests {
         let t = Text::data("mission.no_such.title", "The Heist");
         assert_eq!(t.show(), "The Heist");
         assert_eq!(Text::raw("Dez").show(), "Dez");
+        // A blank can hold another line; saved and loaded, it stays one.
+        let inner = Text::data("game.name", "Grand Theft Freeway-BX");
+        let outer = Text { id: String::new(), en: "x".into(), args: vec![("place".into(), inner.clone().into())] };
+        let json = serde_json::to_string(&outer).unwrap();
+        let back: Text = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, outer);
+        assert_eq!(english("game.tagline", &[("n", inner.into())]), "Three crooks, one freeway, one perfect job");
     }
 }

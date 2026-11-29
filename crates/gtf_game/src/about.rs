@@ -2,53 +2,81 @@
 //! the README and the single-file HTML build) and the credits, a page at a time (L1/R1), each a
 //! few rows of big type.
 
-/// The About pages, as tabs.
+use crate::tr;
+
+/// The About pages, as tabs: their ids (`tabs` gives what the tabs say).
 pub const PAGES: [&str; 5] = ["GAME", "SOURCE", "ENGINE", "MADE BY", "CREDITS"];
 
-/// Page `i`'s heading and lines (wrapping round).
+/// The engine's source (the ENGINE page): the repository, the commit pinned, its title and
+/// date, and the workspace's version there.
+const REPO: &str = "github.com/michaelcrosato/shardfall";
+const COMMIT: &str = "0098196140d279979b622ee4373cf498d95fc9e1";
+const TITLE: &str = "Co-op plan on hold (#74)";
+const DATE: &str = "2026-10-16";
+const VERSION: &str = "0.1.0";
+
+/// The About pages' names as the player reads them, in tab order (`PAGES`).
+pub fn tabs() -> Vec<String> {
+    vec![
+        tr!("about.tab.game"),
+        tr!("about.tab.source"),
+        tr!("about.tab.engine"),
+        tr!("about.tab.made_by"),
+        tr!("about.tab.credits"),
+    ]
+}
+
+/// Page `i`'s heading and rows (wrapping round), in the player's language. A sentence that runs
+/// over two rows is one line, `~n~` where the row breaks.
 pub fn page(i: usize) -> (String, Vec<String>) {
     let i = i % PAGES.len();
-    let lines: &[&str] = match i {
-        0 => &[
-            "~o~GRAND THEFT FREEWAY-BX~s~ — an original open-world crime caper in Paloma Bay.",
-            "Three criminals, one city, one job on the freeway: Dez, Mack and Roxy.",
-            "A spiritual successor to ~y~Grand Theft Auto V~s~. Not affiliated with its makers.",
-            "Initial date: 2026-10-17 (the planning session's first prompt, created 00:13 UTC).",
+    let lines: Vec<String> = match i {
+        0 => vec![tr!("about.game.what"), tr!("about.game.crew"), tr!("about.game.successor"), tr!("about.game.date")],
+        1 => vec![
+            // (A game's name, its makers and a year: as they are.)
+            "~y~Grand Theft Auto V~s~ — Rockstar North / Rockstar Games, 2013.".into(),
+            tr!("about.source.platforms"),
         ],
-        1 => &[
-            "~y~Grand Theft Auto V~s~ — Rockstar North / Rockstar Games, 2013.",
-            "On PlayStation 3 and Xbox 360; later PlayStation 4, Xbox One, PC,",
-            "PlayStation 5 and Xbox Series X|S.",
+        2 => vec![
+            tr!("about.engine.source", repo = REPO, commit = COMMIT, title = TITLE, date = DATE, version = VERSION),
+            tr!("about.engine.stack"),
+            // (Libraries and their versions: as they are.)
+            "egui 0.36 · glam 0.33 · cpal 0.18 · gilrs 0.11".into(),
+            tr!("about.engine.route"),
         ],
-        2 => &[
-            "The ~b~Pavilion engine~s~ from the Shardfall repository:",
-            "github.com/michaelcrosato/shardfall at 0098196140d279979b622ee4373cf498d95fc9e1",
-            "(\"Co-op plan on hold (#74)\", 2026-10-16), workspace version 0.1.0.",
-            "Rust 1.98.1 · wgpu 30 (WebGPU in the browser, Vulkan/DX12 native) · rapier3d 0.36",
-            "egui 0.36 · glam 0.33 · cpal 0.18 · gilrs 0.11",
-            "Route: START_HERE.md, then docs/MAKE_A_GAME.md, extended for this game (PLAN §6).",
+        3 => vec![
+            tr!("about.made.sessions"),
+            tr!("about.made.pictures"),
+            tr!("about.made.played"),
+            tr!("about.made.model"),
+            tr!("about.made.effort"),
         ],
-        3 => &[
-            "Claude Code (container builds 2.1.302 and 2.1.310) in Anthropic-managed cloud",
-            "sessions from the Claude desktop app: Ubuntu 24.04.5 LTS, 4 vCPU, no GPU.",
-            "Pictures on Mesa lavapipe; browser checks in headless Chromium (SwiftShader WebGPU).",
-            "Played on Windows (an NVIDIA RTX 3060 Ti) and in WebGPU browsers (Chrome, Edge).",
-            "Anthropic Claude — the exact model is in the delivery report.",
-            "Planning and building both ran at reasoning effort max.",
-        ],
-        _ => &[
-            "Fonts: Anton (The Anton Project Authors) and Barlow Semi Condensed",
-            "(The Barlow Project Authors), under the SIL Open Font License 1.1.",
-            "Motion: Quaternius' Universal Animation Library and Mesh2Motion (CC0 1.0);",
-            "100STYLE by Mason, Starke and Komura (CC BY 4.0); the CMU Graphics Lab",
-            "Motion Capture Database (mocap.cs.cmu.edu).",
-            "Everything else — the city, cars, people, props, sounds, voices, music — is code.",
-        ],
+        _ => vec![tr!("about.credits.fonts"), tr!("about.credits.motion"), tr!("about.credits.code")],
     };
-    (PAGES[i].to_string(), lines.iter().map(|s| s.to_string()).collect())
+    let rows = lines.iter().flat_map(|l| l.split("~n~")).map(String::from).collect();
+    (tabs().swap_remove(i), rows)
 }
 
 /// Every page's lines in turn (the README and the tests read the same facts).
 pub fn lines() -> Vec<String> {
     (0..PAGES.len()).flat_map(|i| page(i).1).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The pages read as they did before they were lines: the same rows, word for word.
+    #[test]
+    fn the_pages_keep_their_rows() {
+        crate::lines::install();
+        assert_eq!(tabs(), PAGES.map(String::from).to_vec());
+        let pages: Vec<(String, Vec<String>)> = (0..PAGES.len()).map(page).collect();
+        let rows: Vec<usize> = pages.iter().map(|p| p.1.len()).collect();
+        assert_eq!(rows, [4, 3, 6, 6, 6], "rows per page: {pages:#?}");
+        assert_eq!(pages[2].1[1], "github.com/michaelcrosato/shardfall at 0098196140d279979b622ee4373cf498d95fc9e1");
+        assert_eq!(pages[2].1[2], "(\"Co-op plan on hold (#74)\", 2026-10-16), workspace version 0.1.0.");
+        assert_eq!(pages[4].1[1], "(The Barlow Project Authors), under the SIL Open Font License 1.1.");
+        assert!(lines().iter().all(|l| !l.contains("~n~") && !l.contains('{')), "{:#?}", lines());
+    }
 }

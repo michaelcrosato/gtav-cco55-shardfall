@@ -25,10 +25,12 @@ use pav_core::sim::Sim;
 use serde::{Deserialize, Serialize};
 
 use super::ActivitiesDef;
-use super::events::{Flash, LookDef, Runner, Trial, detail, place_name};
+use super::events::{Flash, LookDef, Runner, Says, Trial, detail, place_name};
 use crate::Freeway;
 use crate::drive::Car;
+use crate::lines::Text;
 use crate::missions::bot::MissionBot;
+use crate::tr;
 
 /// Within this of the player (m) a suspect on foot keeps the run going while the player is out
 /// of a police car (a chase on foot).
@@ -112,7 +114,29 @@ pub struct LevelDef {
     pub call: String,
 }
 
+/// The lines made from `[vigilante]` (`activities::add_lines`): its name, and each level's call
+/// and dispatch's note of it.
+pub const TITLE: &str = "activity.vigilante.title";
+
+pub fn call_id(level: usize) -> String {
+    format!("activity.vigilante.level.{level}.call")
+}
+
+pub fn report_id(level: usize) -> String {
+    format!("activity.vigilante.level.{level}.report")
+}
+
+/// Dispatch's note of a level's call: what, and where (`place`).
+pub fn report(l: &LevelDef, place: &str) -> String {
+    format!("{}, {place}.", l.call)
+}
+
 impl VigilanteDef {
+    /// Its name (the prompt, the phone, the banners).
+    pub fn name(&self) -> Text {
+        Text::data(TITLE, self.title.clone())
+    }
+
     /// What is wrong with it (empty: nothing).
     pub fn check(&self) -> Vec<String> {
         let mut errs = Vec::new();
@@ -286,10 +310,10 @@ pub struct VigilanteState {
     pub trace: String,
 }
 
-/// How a run's tick ended it.
+/// How a run's tick ended it (over: why).
 enum Ending {
     Done,
-    Over(String),
+    Over(Text),
 }
 
 impl Freeway {
@@ -331,16 +355,17 @@ impl Freeway {
         self.activities.vigilante.run.is_some()
     }
 
-    /// The phone's Jobs app: vigilante's row (its title, and what picking it does).
+    /// The phone's Jobs app: vigilante's row (its title, and what picking it does), in the
+    /// player's language.
     pub(crate) fn vigilante_job(&self, sim: &Sim) -> Option<(String, String)> {
         let d = super::def().ok()?;
         let vd = d.vigilante.as_ref()?;
         let detail = match &self.activities.vigilante.run {
-            Some(r) => format!("Level {} · end it", r.level + 1),
-            None if self.in_police_car(sim, vd).is_some() => "Start".into(),
-            None => "Needs a police car".into(),
+            Some(r) => tr!("activity.vigilante.job.level", level = r.level + 1),
+            None if self.in_police_car(sim, vd).is_some() => tr!("activity.vigilante.job.start"),
+            None => tr!("activity.vigilante.job.no_car"),
         };
-        Some((vd.title.clone(), detail))
+        Some((vd.name().show(), detail))
     }
 
     /// Picked in the Jobs app: start it (in a police car), end it (on a run), or a waypoint to
@@ -348,12 +373,12 @@ impl Freeway {
     pub(crate) fn vigilante_pick(&mut self, sim: &mut Sim, events: &mut Vec<SimEvent>) {
         let Some(vd) = super::def().ok().and_then(|d| d.vigilante.clone()) else { return };
         if self.activities.vigilante.run.is_some() {
-            self.vigilante_over(sim, &vd, "You called it a day.".into(), events);
+            self.vigilante_over(sim, Text::line("activity.vigilante.over.quit", &[]), events);
         } else if self.vigilante_ready(sim, &vd) {
             self.vigilante_start(&vd, events);
         } else if let Some(door) = self.city.as_ref().and_then(|c| crate::world::door(c, "police")) {
             self.front.waypoint = Some(Vec2::new(door.x, door.z));
-            self.note("police", &vd.title, "Take a police car: SPPD Central keeps a few out front.");
+            self.note("police", vd.name(), Text::line("activity.vigilante.note.take_car", &[]));
         }
     }
 
@@ -388,8 +413,7 @@ impl Freeway {
     fn vigilante_call(&mut self, vd: &VigilanteDef, level: usize, events: &mut Vec<SimEvent>) {
         self.combat.armor = crate::combat::MAX_ARMOR;
         let n = vd.level.len();
-        self.activities.vigilante.banner =
-            Some(Flash::new(BannerKind::Info, &vd.title.to_uppercase(), Some(format!("Level {} of {n}", level + 1))));
+        self.activities.vigilante.banner = Some(Flash::new(BannerKind::Info, Says::Call(level + 1, n)));
         self.activities.vigilante.best = self.activities.vigilante.best.max(level + 1);
         events.push(SimEvent::Sound { cue: "police.scanner".into(), pos: None, gain: 0.9, pitch: 1.0 });
     }
@@ -428,7 +452,7 @@ impl Freeway {
                     }
                 }
                 (Some("vigilante"), Some("stop"), None) if self.activities.vigilante.run.is_some() => {
-                    self.vigilante_over(sim, vd, "Stopped.".into(), events);
+                    self.vigilante_over(sim, Text::line("activity.vigilante.over.stopped", &[]), events);
                 }
                 (Some("vigilante"), Some("level"), Some(n)) => {
                     let Ok(n) = n.parse::<usize>() else { continue };
@@ -486,7 +510,7 @@ impl Freeway {
             }
             Some(Ending::Over(why)) => {
                 self.activities.vigilante.run = Some(run);
-                self.vigilante_over(sim, vd, why, events);
+                self.vigilante_over(sim, why, events);
             }
         }
     }
@@ -502,9 +526,11 @@ impl Freeway {
         out: &mut BTreeMap<EntityId, InputFrame>,
     ) -> Option<Ending> {
         if !self.fate.alive() {
-            return Some(Ending::Over(
-                if matches!(self.fate, crate::fate::Fate::Busted { .. }) { "You were busted." } else { "You died." }.into(),
-            ));
+            return Some(Ending::Over(if matches!(self.fate, crate::fate::Fate::Busted { .. }) {
+                Text::line("mission.fail.busted", &[])
+            } else {
+                Text::line("mission.fail.died", &[])
+            }));
         }
         let lv = vd.level.get(run.level)?.clone();
         let me = self.player_point(sim);
@@ -542,7 +568,8 @@ impl Freeway {
                     run.police = Some(car);
                     run.out = 0.0;
                     let place = self.city.as_ref().map(|c| place_name(c, me)).unwrap_or_default();
-                    self.note("police", "Dispatch", &format!("Your unit's done for. A spare car is parked {place}."));
+                    let spare = Text::line("activity.vigilante.note.spare", &[("place", place.into())]);
+                    self.note("police", Text::line("activity.vigilante.note.dispatch", &[]), spare);
                 }
                 let chasing = run
                     .suspects
@@ -554,9 +581,11 @@ impl Freeway {
                 }
                 if run.out > self.vigilante_leave(vd, run) {
                     let wrecked = run.police.is_none_or(|c| !self.vigilante_car(sim, vd, c));
-                    return Some(Ending::Over(
-                        if wrecked { "The police car was wrecked." } else { "You left the police car." }.into(),
-                    ));
+                    return Some(Ending::Over(if wrecked {
+                        Text::line("activity.vigilante.over.wrecked", &[])
+                    } else {
+                        Text::line("activity.vigilante.over.left", &[])
+                    }));
                 }
             }
         }
@@ -570,9 +599,14 @@ impl Freeway {
                         run.t = 0.0;
                         let near = run.cars.first().and_then(|w| sim.state.entities.get(w.id)).map(|e| e.pos).unwrap_or(me);
                         let place = self.city.as_ref().map(|c| place_name(c, near)).unwrap_or_default();
-                        self.note("police", "Dispatch", &format!("{}, {place}.", lv.call));
+                        let call = Text {
+                            id: report_id(run.level),
+                            en: report(&lv, &place.en),
+                            args: vec![("place".into(), place.into())],
+                        };
+                        self.note("police", Text::line("activity.vigilante.note.dispatch", &[]), call);
                     } else if run.stage_t > 20.0 {
-                        return Some(Ending::Over("Dispatch lost the suspects.".into()));
+                        return Some(Ending::Over(Text::line("activity.vigilante.over.lost", &[])));
                     }
                 }
             }
@@ -595,14 +629,10 @@ impl Freeway {
                     if let Some(car) = run.police {
                         sim.repair_vehicle(car);
                     }
-                    self.activities.vigilante.banner = Some(Flash::new(
-                        BannerKind::Passed,
-                        &format!("LEVEL {} COMPLETE", run.level + 1),
-                        Some("Your car is patched up".into()),
-                    ));
+                    self.activities.vigilante.banner = Some(Flash::new(BannerKind::Passed, Says::Cleared(run.level + 1)));
                     events.push(SimEvent::Sound { cue: "mission.step".into(), pos: None, gain: 1.0, pitch: 1.0 });
                 } else if run.t > lv.time {
-                    return Some(Ending::Over("Time's up: the suspects got away.".into()));
+                    return Some(Ending::Over(Text::line("activity.vigilante.over.time", &[])));
                 }
             }
             Stage::Clear => {
@@ -851,7 +881,7 @@ impl Freeway {
         dt: f32,
         events: &mut Vec<SimEvent>,
         out: &mut BTreeMap<EntityId, InputFrame>,
-    ) -> Option<String> {
+    ) -> Option<Text> {
         let city = self.city.clone()?;
         let mine = self.drive.vehicle().and_then(|c| Car::read(sim, c));
         let siren = self.drive.vehicle().and_then(|c| sim.vehicle_status(c)).is_some_and(|s| s.siren_on);
@@ -964,7 +994,7 @@ impl Freeway {
                 .is_some_and(|c| sim.state.entities.get(c).and_then(|e| e.vehicle.as_ref()).is_some_and(|v| v.state.wrecked));
             let gone = sim.state.entities.get(s.id).is_none();
             if gone && s.car.is_none() {
-                return Some("A suspect got away.".into());
+                return Some(Text::line("activity.vigilante.over.escaped", &[]));
             }
             if !alive || wreck || (gone && s.car.is_some()) {
                 s.down = true;
@@ -1047,13 +1077,15 @@ impl Freeway {
             self.pay(vd.pay * downs as i64);
             events.push(SimEvent::Sound { cue: "ui.cash".into(), pos: None, gain: 1.0, pitch: 1.0 });
             let left = run.suspects.iter().filter(|x| !x.down).count();
-            let title = if downs == 1 { "Suspect down".to_string() } else { format!("{downs} suspects down") };
+            let title = Text::line("activity.vigilante.note.down", &[("count", downs.into())]);
+            // (The digits as they are: "+$500".)
+            let cash = (vd.pay * downs as i64).to_string();
             let body = if left == 0 {
-                format!("+${}", vd.pay * downs as i64)
+                Text::line("activity.vigilante.note.paid", &[("cash", cash.into())])
             } else {
-                format!("+${} · {left} to go", vd.pay * downs as i64)
+                Text::line("activity.vigilante.note.paid_left", &[("cash", cash.into()), ("count", left.into())])
             };
-            self.note("police", &title, &body);
+            self.note("police", title, body);
         }
         None
     }
@@ -1070,11 +1102,7 @@ impl Freeway {
         if st.trial == Trial::Playing {
             st.trial = Trial::Won;
         }
-        st.banner = Some(Flash::new(
-            BannerKind::Passed,
-            &format!("{} COMPLETE", vd.title.to_uppercase()),
-            Some(format!("${} earned", run.paid)),
-        ));
+        st.banner = Some(Flash::new(BannerKind::Passed, Says::Complete(run.paid)));
         self.activity_done("vigilante");
         self.autosave = true;
         events.push(SimEvent::Sound { cue: "mission.pass".into(), pos: None, gain: 1.0, pitch: 1.0 });
@@ -1082,15 +1110,15 @@ impl Freeway {
     }
 
     /// The run ends early: the banner, the suspects let go.
-    fn vigilante_over(&mut self, sim: &mut Sim, vd: &VigilanteDef, why: String, events: &mut Vec<SimEvent>) {
+    fn vigilante_over(&mut self, sim: &mut Sim, why: Text, events: &mut Vec<SimEvent>) {
         let Some(mut run) = self.activities.vigilante.run.take() else { return };
         self.vigilante_release(sim, &mut run);
         let st = &mut self.activities.vigilante;
-        st.last = format!("over at level {}: {why}", run.level + 1);
+        st.last = format!("over at level {}: {}", run.level + 1, why.en);
         if st.trial == Trial::Playing {
             st.trial = Trial::Lost;
         }
-        st.banner = Some(Flash::new(BannerKind::Failed, &format!("{} OVER", vd.title.to_uppercase()), Some(why)));
+        st.banner = Some(Flash::new(BannerKind::Failed, Says::Over(why)));
         events.push(SimEvent::Sound { cue: "mission.fail".into(), pos: None, gain: 0.8, pitch: 1.0 });
         self.vigilante_pilot_off(sim);
     }
@@ -1101,7 +1129,8 @@ impl Freeway {
         let Some(run) = self.activities.vigilante.run.as_mut() else { return };
         run.paid -= fine;
         self.pay(-fine);
-        self.note("police", "Civilian casualty", &format!("-${fine}"));
+        let docked = Text::line("activity.vigilante.note.fine", &[("cash", fine.to_string().into())]);
+        self.note("police", Text::line("activity.vigilante.note.casualty", &[]), docked);
     }
 
     /// Ends a run without a word (a mission begins).
@@ -1628,7 +1657,7 @@ impl Freeway {
         let Some(vd) = d.vigilante.as_ref() else { return };
         let Some(run) = &self.activities.vigilante.run else {
             if self.vigilante_ready(sim, vd) && !self.phone.open {
-                ui.prompts.push(Prompt { button: PadButton::Right, label: vd.title.clone(), hold: None });
+                ui.prompts.push(Prompt { button: PadButton::Right, label: vd.name().show(), hold: None });
             }
             return;
         };
@@ -1638,55 +1667,52 @@ impl Freeway {
         let left = run.suspects.iter().filter(|s| !s.down).count();
         let on_foot = run.suspects.iter().any(|s| !s.down && s.car.is_none());
         let objective = match run.stage {
-            Stage::Call if !in_car => "Get back in a ~b~police car~s~.".to_string(),
-            Stage::Call => format!("Dispatch: {}. Stand by.", lv.map_or("", |l| l.call.as_str())),
-            Stage::Chase if !in_car && !on_foot => "Get back in a ~b~police car~s~.".to_string(),
-            Stage::Chase if on_foot => "Take down the ~r~suspects~s~ on foot.".to_string(),
-            Stage::Chase => format!("Take down the ~r~suspects~s~: ram their car until they bail ({left} left)."),
-            Stage::Clear => format!("Level {} complete.", run.level + 1),
+            Stage::Call if !in_car => tr!("activity.vigilante.objective.car"),
+            Stage::Call => {
+                let call = lv.map(|l| crate::lines::data(&call_id(run.level), &l.call)).unwrap_or_default();
+                tr!("activity.vigilante.objective.call", call = call)
+            }
+            Stage::Chase if !in_car && !on_foot => tr!("activity.vigilante.objective.car"),
+            Stage::Chase if on_foot => tr!("activity.vigilante.objective.foot"),
+            Stage::Chase => tr!("activity.vigilante.objective.ram", count = left),
+            Stage::Clear => tr!("activity.vigilante.objective.cleared", level = run.level + 1),
         };
         if let Some(h) = &mut ui.hud {
             h.objective = Some(objective);
             if run.out > 0.0 {
                 let s = (self.vigilante_leave(vd, run) - run.out).max(0.0);
-                h.timer = Some(TimerHud { label: "POLICE CAR".into(), seconds: s, warn: s < 5.0 });
+                h.timer = Some(TimerHud { label: tr!("activity.vigilante.timer.car"), seconds: s, warn: s < 5.0 });
             } else if let (Stage::Chase, Some(l)) = (run.stage, lv) {
                 let s = (l.time - run.t).max(0.0);
-                h.timer = Some(TimerHud { label: "TIME".into(), seconds: s, warn: s < 20.0 });
+                h.timer = Some(TimerHud { label: tr!("mission.hud.time"), seconds: s, warn: s < 20.0 });
             }
             let total = run.suspects.len().max(1);
             h.meters.push(Meter {
-                label: format!("LEVEL {}/{}", run.level + 1, vd.level.len()),
+                label: tr!("activity.vigilante.meter", level = run.level + 1, of = vd.level.len()),
                 value: if run.stage == Stage::Chase { (total - left) as f32 / total as f32 } else { 0.0 },
                 color: Color::hex("#3d8bff"),
             });
         }
         // The suspects: their cars (until they bail), then themselves.
         let red = Color::hex("#e8423f");
-        let mark = |ui: &mut UiModel, p: Vec3, icon: BlipIcon, label: &str, pulse: bool, lift: f32| {
+        let mark = |ui: &mut UiModel, p: Vec3, icon: BlipIcon, label: String, pulse: bool, lift: f32| {
             if let Some(h) = &mut ui.hud
                 && let Some(m) = &mut h.minimap
             {
                 m.blips.push(Blip { pos: Vec2::new(p.x, p.z), icon, color: red, label: None, clamp: true, height: 0, pulse });
             }
             if p.distance(me) < 250.0 {
-                ui.markers.push(ScreenMarker {
-                    pos: p + Vec3::Y * lift,
-                    icon,
-                    color: red,
-                    label: Some(label.into()),
-                    distance: true,
-                });
+                ui.markers.push(ScreenMarker { pos: p + Vec3::Y * lift, icon, color: red, label: Some(label), distance: true });
             }
         };
         for w in run.cars.iter().filter(|w| !w.given_up) {
             if let Some(c) = Car::read(sim, w.id) {
-                mark(ui, c.feet(), BlipIcon::Vehicle, "Suspects", w.fled, 2.6);
+                mark(ui, c.feet(), BlipIcon::Vehicle, tr!("activity.vigilante.marker.car"), w.fled, 2.6);
             }
         }
         for s in run.suspects.iter().filter(|s| !s.down && s.car.is_none()) {
             if let Some(f) = sim.feet(s.id) {
-                mark(ui, f, BlipIcon::Enemy, "Suspect", true, 2.2);
+                mark(ui, f, BlipIcon::Enemy, tr!("activity.vigilante.marker.suspect"), true, 2.2);
             }
         }
         // Out of it: the police car (where it was left).
@@ -1710,7 +1736,7 @@ impl Freeway {
                     pos: p + Vec3::Y * 2.4,
                     icon: BlipIcon::Vehicle,
                     color: blue,
-                    label: Some("Police car".into()),
+                    label: Some(tr!("activity.vigilante.marker.police")),
                     distance: true,
                 });
             }

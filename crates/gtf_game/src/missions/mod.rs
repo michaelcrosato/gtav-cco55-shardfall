@@ -13,6 +13,7 @@ use pav_core::present::{BlipIcon, Medal};
 use serde::{Deserialize, Serialize};
 
 use crate::anchor::Anchor;
+use crate::lines::{Text, key_id};
 
 pub mod bot;
 mod run;
@@ -92,6 +93,23 @@ pub struct MissionDef {
     pub step: Vec<StepDef>,
     #[serde(default)]
     pub fail: Vec<FailDef>,
+}
+
+impl MissionDef {
+    /// The id its lines are filed under (`mission.<key>`, see [`add_lines`]).
+    pub fn line_id(&self) -> String {
+        format!("mission.{}", key_id(&self.key))
+    }
+
+    /// Its title in the player's language (the map, its cards).
+    pub fn title_text(&self) -> String {
+        crate::lines::data(&format!("{}.title", self.line_id()), &self.title)
+    }
+
+    /// Its title as a line, kept until shown (the log).
+    pub fn title_line(&self) -> Text {
+        Text::data(format!("{}.title", self.line_id()), self.title.clone())
+    }
 }
 
 /// Where a mission is picked up and how the map marks it: a contact's letter, or an activity's
@@ -618,14 +636,12 @@ impl Act {
 /// Mission files parsed so far, by key and text (re-read when a file changes on disk).
 static CACHE: Mutex<Vec<(String, String, Arc<MissionDef>)>> = Mutex::new(Vec::new());
 
-/// The mission `key`.
 /// The missions' lines for the book (`crate::lines`), under `mission.<key>.`: `title`, `text`,
 /// `reward`, `medal.<id>`, `name.<actor>`, `spawn.<id>`, `fail.<i>`, and per step
 /// `step.<i>.` (`objective`, `help`, `prompt`, `line.<j>`, `choice.<id>.title|line.<j>`,
 /// `start.<a>|done.<a>` for an action's words, `fail.<i>`, `sub.<k>.` for a parallel step's
 /// parts). The developer's test missions are left out.
 pub fn add_lines(b: &mut pav_core::lines::Book) {
-    use crate::lines::key_id;
     for (key, _) in FILES {
         if key.starts_with("dev_") {
             continue;
@@ -658,7 +674,6 @@ pub fn add_lines(b: &mut pav_core::lines::Book) {
 }
 
 fn step_lines(b: &mut pav_core::lines::Book, id: &str, st: &StepDef) {
-    use crate::lines::key_id;
     if let Some(o) = &st.objective {
         b.add(format!("{id}.objective"), o, Some("Objective: a short command on the HUD."));
     }
@@ -716,6 +731,7 @@ fn speaker_note(who: &str) -> String {
     }
 }
 
+/// The mission `key`.
 pub fn get(key: &str) -> Result<Arc<MissionDef>> {
     let (_, built_in) = FILES
         .iter()
@@ -1092,8 +1108,9 @@ pub struct Record {
 #[serde(default)]
 pub struct Missions {
     pub run: Option<Run>,
-    /// What became of the missions lately (the pause menu's BRIEF shows the newest).
-    pub log: Vec<String>,
+    /// What became of the missions lately (the pause menu's BRIEF shows the newest):
+    /// "~g~Passed~s~ Repo Man (gold)", "~r~Failed~s~ Repo Man: You died."
+    pub log: Vec<Text>,
     pub records: BTreeMap<String, Record>,
     /// Choices kept after the mission that made them (the heist approach).
     pub story: BTreeSet<String>,
@@ -1258,9 +1275,9 @@ pub struct Run {
     pub prog: Progress,
     pub subs: Vec<Sub>,
     pub checkpoint: Option<Checkpoint>,
-    /// Fails at the current checkpoint (three offer Skip).
+    /// Fails at the current checkpoint (three offer Skip), and why the last one failed.
     pub fails: u32,
-    pub reason: String,
+    pub reason: Text,
     /// The fail card's focus.
     pub menu: usize,
     pub stats: RunStats,
@@ -1273,7 +1290,7 @@ pub struct Run {
     /// The combat counters when the mission began (the stats count from them).
     pub base: (u32, u32, u32, u32),
     /// A tutorial tip and seconds since it appeared.
-    pub help: Option<(String, f32)>,
+    pub help: Option<(Text, f32)>,
     /// The clock's speed before the mission held it.
     pub clock: Option<f32>,
     /// The phone's photo count when the step began (photographs count from it).

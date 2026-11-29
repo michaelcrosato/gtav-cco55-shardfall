@@ -13,6 +13,8 @@ use pav_core::entity::EntityId;
 use pav_core::sim::Sim;
 use serde::{Deserialize, Serialize};
 
+use crate::lines::Text;
+
 /// The search zone's radius at each level (0–5 stars).
 pub const ZONE: [f32; 6] = [0.0, 120.0, 160.0, 220.0, 300.0, 400.0];
 /// Stars flash (searching) after this long unseen (s).
@@ -47,19 +49,19 @@ impl Crime {
         }
     }
 
-    /// What the report says (the toast).
-    pub fn reason(self) -> &'static str {
+    /// What the report says (the toast's text, under the stars).
+    pub fn reason(self) -> Text {
         match self {
-            Crime::Assault => "Assault reported",
-            Crime::CarTheft => "Vehicle theft reported",
-            Crime::Brandish => "Armed suspect",
-            Crime::Vehicular => "Hit and run",
-            Crime::Shooting => "Shots fired",
-            Crime::KillCivilian => "Homicide reported",
-            Crime::HoldUp => "Armed robbery",
-            Crime::AttackPolice => "Officer under attack",
-            Crime::KillPolice => "Officer down",
-            Crime::DestroyPolice => "Police vehicle destroyed",
+            Crime::Assault => Text::line("heat.crime.assault", &[]),
+            Crime::CarTheft => Text::line("heat.crime.car_theft", &[]),
+            Crime::Brandish => Text::line("heat.crime.brandish", &[]),
+            Crime::Vehicular => Text::line("heat.crime.hit_and_run", &[]),
+            Crime::Shooting => Text::line("heat.crime.shooting", &[]),
+            Crime::KillCivilian => Text::line("heat.crime.homicide", &[]),
+            Crime::HoldUp => Text::line("heat.crime.hold_up", &[]),
+            Crime::AttackPolice => Text::line("heat.crime.attack_police", &[]),
+            Crime::KillPolice => Text::line("heat.crime.kill_police", &[]),
+            Crime::DestroyPolice => Text::line("heat.crime.destroy_police", &[]),
         }
     }
 }
@@ -91,8 +93,8 @@ pub struct Heat {
     /// Seconds unseen counting toward evading.
     pub evade: f32,
     pub reports: Vec<Report>,
-    /// The latest report's reason, for the toast (taken by the game).
-    pub news: Option<String>,
+    /// The latest report's reason (a line), for the toast (taken by the game).
+    pub news: Option<Text>,
     /// Seconds wanted (stats) and the highest level reached.
     pub wanted_for: f32,
     pub peak: u8,
@@ -152,7 +154,7 @@ impl Heat {
             self.raise(s, at);
             self.unseen = 0.0;
             self.searching = false;
-            self.news = Some(crime.reason().into());
+            self.news = Some(crime.reason());
             return;
         }
         for &w in witnesses {
@@ -209,7 +211,7 @@ impl Heat {
                 self.searching = true;
                 self.unseen = SEARCH_AFTER;
             }
-            self.news = Some(r.crime.reason().into());
+            self.news = Some(r.crime.reason());
         }
         if self.stars == 0 {
             self.searching = false;
@@ -274,7 +276,7 @@ impl Heat {
         }
         self.stars = self.stars.saturating_sub(1).max(self.floor);
         self.seen_car = None;
-        self.news = Some("Suspect vehicle not found".into());
+        self.news = Some(Text::line("heat.news.car_swapped", &[]));
         true
     }
 

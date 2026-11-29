@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Freeway;
 use crate::hud::WheelState;
+use crate::lines::Text;
 
 fn one() -> f32 {
     1.0
@@ -200,6 +201,22 @@ impl CrewDef {
     pub fn ability_of(&self, i: usize) -> Option<&AbilityDef> {
         self.ability.get(&self.protagonist.get(i)?.ability)
     }
+
+    /// Protagonist `i`'s ability's name as shown (the switch wheel, the stats page).
+    pub fn ability_name(&self, i: usize) -> Option<String> {
+        let key = &self.protagonist.get(i)?.ability;
+        Some(crate::lines::data(&ability_id(key), &self.ability.get(key)?.name))
+    }
+}
+
+/// The book's id of ability `key`'s name.
+fn ability_id(key: &str) -> String {
+    format!("crew.ability.{}.name", crate::lines::key_id(key))
+}
+
+/// The book's id of protagonist `key`'s life spot `i` (what they are found doing).
+fn life_id(key: &str, i: usize) -> String {
+    format!("crew.{}.life.{i}", crate::lines::key_id(key))
 }
 
 /// The protagonists (cached; re-read when the file changes during native hot reload).
@@ -328,8 +345,9 @@ pub struct Crew {
     pub bodies: BTreeMap<usize, EntityId>,
     /// Missions: whom the wheel may pick (None: anyone, once unlocked).
     pub allowed: Option<Vec<usize>>,
-    /// What the protagonist switched to was doing, and seconds since the card appeared.
-    pub card: Option<(String, f32)>,
+    /// What the protagonist switched to was doing (a line; else their name), and seconds since
+    /// the card appeared.
+    pub card: Option<(Text, f32)>,
     /// The player still plays a life spot's idle (until they move).
     pub life_idle: bool,
     /// Traffic passed close at speed lately: seconds before each counts again.
@@ -387,16 +405,16 @@ impl Crew {
             .enumerate()
             .map(|(i, m)| {
                 let p = d.as_ref().and_then(|d| d.protagonist.get(i));
-                let ability = d.as_ref().and_then(|d| d.ability_of(i)).map(|a| a.name.clone()).unwrap_or_default();
+                let ability = d.as_ref().and_then(|d| d.ability_name(i)).unwrap_or_default();
                 WheelSlot {
                     label: p.map_or(m.key.to_uppercase(), |p| p.short.clone()),
                     icon: p.map_or_else(|| m.key.clone(), |p| p.letter.to_string()),
                     detail: Some(if i == self.current {
-                        "Playing".into()
+                        crate::tr!("crew.wheel.playing")
                     } else if self.may_switch_to(i) {
                         ability
                     } else {
-                        "Not now".into()
+                        crate::tr!("crew.wheel.not_now")
                     }),
                     enabled: i == self.current || self.may_switch_to(i),
                 }
@@ -423,17 +441,17 @@ impl Crew {
                     Card {
                         id: m.key.clone(),
                         title: p.map_or(m.key.to_uppercase(), |p| p.short.clone()),
-                        subtitle: d.as_ref().and_then(|d| d.ability_of(i)).map(|a| a.name.clone()),
+                        subtitle: d.as_ref().and_then(|d| d.ability_name(i)),
                         lines: vec![money_text(cash)],
                         bars: [
-                            ("Driving", s.driving),
-                            ("Shooting", s.shooting),
-                            ("Stamina", s.stamina),
-                            ("Strength", s.strength),
-                            ("Stealth", s.stealth),
+                            (crate::tr!("crew.stat.driving"), s.driving),
+                            (crate::tr!("crew.stat.shooting"), s.shooting),
+                            (crate::tr!("crew.stat.stamina"), s.stamina),
+                            (crate::tr!("crew.stat.strength"), s.strength),
+                            (crate::tr!("crew.stat.stealth"), s.stealth),
                         ]
-                        .iter()
-                        .map(|(l, v)| (l.to_string(), v / 100.0))
+                        .into_iter()
+                        .map(|(l, v)| (l, v / 100.0))
                         .collect(),
                         accent: p.map_or(Color::hex("#ffffff"), |p| p.tint()),
                         icon: None,
@@ -749,8 +767,8 @@ impl Freeway {
         }
         self.bot.stop();
         self.crew.switches += 1;
-        let text = s.life.and_then(|k| p.life.get(k)).map(|l| l.text.clone());
-        self.crew.card = Some((text.unwrap_or_else(|| p.name.clone()), 0.0));
+        let text = s.life.and_then(|k| Some(Text::data(life_id(&p.key, k), &p.life.get(k)?.text)));
+        self.crew.card = Some((text.unwrap_or_else(|| Text::raw(&p.name)), 0.0));
         events.push(SimEvent::Sound { cue: "switch.land".into(), pos: None, gain: 1.0, pitch: 1.0 });
     }
 
@@ -807,7 +825,7 @@ impl Freeway {
                     && let Some(to) = focus
                 {
                     if self.heat.stars > 0 && self.missions.run.is_none() {
-                        self.note("heat", "Not now", "Lose the police before switching.");
+                        self.note("heat", Text::line("heat.busy.title", &[]), Text::line("heat.busy.switch", &[]));
                     } else if self.crew.may_switch_to(to) {
                         self.begin_switch(sim, to, events);
                     }
@@ -933,8 +951,21 @@ impl Freeway {
     }
 }
 
-/// The book's lines made from `content/freeway/protagonists.toml` (the crew's names and words): see `crate::lines`.
-pub fn add_lines(_b: &mut pav_core::lines::Book) {}
+/// The book's lines made from `content/freeway/protagonists.toml`: what each protagonist is found
+/// doing at their life spots (`crew.<key>.life.<i>`) and the abilities' names
+/// (`crew.ability.<key>.name`); their names are names. See `crate::lines`.
+pub fn add_lines(b: &mut pav_core::lines::Book) {
+    let Ok(d) = def() else { return };
+    for p in &d.protagonist {
+        let note = format!("On switching to {}: what they are doing.", p.name);
+        for (i, l) in p.life.iter().enumerate() {
+            b.add(life_id(&p.key, i), &l.text, Some(&note));
+        }
+    }
+    for (key, a) in &d.ability {
+        b.add(ability_id(key), &a.name, Some("A special ability's name."));
+    }
+}
 
 #[cfg(test)]
 mod tests {
