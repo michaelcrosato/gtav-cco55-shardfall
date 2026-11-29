@@ -431,8 +431,6 @@ impl Sim {
         id
     }
 
-    /// Where an entity stands: a character's feet (its `pos` is the capsule's centre), else
-    /// its position.
     /// The plaza's stations, while the player is on the pavilion's plaza (not in a room or
     /// out in the wilderness).
     pub fn plaza_hud(&self) -> Option<crate::frame::PlazaHud> {
@@ -445,6 +443,8 @@ impl Sim {
         (feet.x.abs() < edge && feet.z.abs() < edge).then(|| crate::frame::PlazaHud { near: crate::plaza::near(feet), feet })
     }
 
+    /// Where an entity stands: a character's feet (its `pos` is the capsule's centre), else
+    /// its position.
     pub fn feet(&self, id: EntityId) -> Option<Vec3> {
         let e = self.state.entities.get(id)?;
         Some(match &e.character {
