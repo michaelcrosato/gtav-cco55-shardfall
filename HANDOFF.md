@@ -39,12 +39,14 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
   written up to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
 - **The build on 52in1 is this round's** (52in1 `40dc02bf`, deployed: Workers build `940a0a3d`, success, 15:40 UTC), put on in place: a new build
   can't go through `pnpm ingest` (`docs/gtf/HUB.md`, *The package*).
+- **In `main` since 2026-11-30, this round too:** squashed from PR #5, merged at the owner's word.
+  The hashes the docs cite for it are its branch's, on PR #5 (`git fetch origin pull/5/head`).
 - **In `main` since 2026-11-29** as one squashed commit (PR #3, merged at the owner's word). The
   hashes the docs cite for session 6 are its branch's, on PR #3 (`git fetch origin pull/3/head`).
   The next session starts from `main`.
-- **Next, the owner's:** merging this round's PR (#5); `pnpm strips:upload` in 52in1 for the
-  covers' big frames (needs wrangler); whether the game joins a hand-picked shelf; and the offer
-  upstream with the two co-op bugs to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b; PLAN.md §10.6).
+- **Next, the owner's:** `pnpm strips:upload` in 52in1 for the covers' big frames (needs
+  wrangler); whether the game joins a hand-picked shelf; and the offer upstream with the two co-op
+  bugs to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b; PLAN.md §10.6).
 
 ## How to check it
 ```sh
