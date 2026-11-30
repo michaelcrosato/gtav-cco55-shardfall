@@ -115,6 +115,25 @@ fn a_touch_screen_with_controls_plays_the_game() {
     assert_eq!(game(&s).front.page, Page::Title, "a touch ends it");
 }
 
+/// 52in1's `hub-check --touch`: a tap on a touch screen's first screen does what Enter does. The
+/// first screen is the boot card (the logo while the city loads), and a tap moves on from it to
+/// the title as a press does.
+#[test]
+fn a_tap_on_a_touch_screens_first_screen_does_what_enter_does() {
+    let mut s = sim("freeway", 1);
+    s.step(&cmd("host.platform web touch controls"));
+    idle(&mut s, 0.5);
+    assert_eq!(game(&s).front.page, Page::Boot, "the boot card first");
+    s.step(&InputFrame { activity: true, ..Default::default() });
+    assert_eq!(game(&s).front.page, Page::Title, "a tap moves on, as Enter does");
+    // Without the on-screen controller (a desktop's mouse moving) the card stays its time.
+    let mut d = sim("freeway", 1);
+    d.step(&cmd("host.platform web"));
+    idle(&mut d, 0.5);
+    d.step(&InputFrame { activity: true, ..Default::default() });
+    assert_eq!(game(&d).front.page, Page::Boot);
+}
+
 #[test]
 fn touch_screens_never_leave_it_and_show_only_the_gear() {
     let mut s = sim("freeway", 1);

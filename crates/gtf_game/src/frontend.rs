@@ -189,7 +189,8 @@ pub struct Ctx<'a> {
     pub blips: Vec<Blip>,
     /// A 52in1 round: the hub runs the session, so no pause menu (its map, saves and quitting).
     pub round: bool,
-    /// A touch screen with the host's on-screen controller: a tap anywhere starts from the title.
+    /// A touch screen with the host's on-screen controller: a tap anywhere moves on from the boot
+    /// card and starts from the title, as a press does.
     pub touch: bool,
 }
 
@@ -331,7 +332,10 @@ impl Front {
         let now = ctx.now;
         match self.page {
             Page::Boot => {
-                if self.since > 2.6 || crate::pad::any_pressed(input) || accept_id.is_some() {
+                // (On a touch screen with the on-screen controller a tap anywhere is a press here
+                // too: the boot card shows while the city loads, longer on a slow device.)
+                let tapped = ctx.touch && input.activity;
+                if self.since > 2.6 || crate::pad::any_pressed(input) || accept_id.is_some() || tapped {
                     self.go(Page::Title, now);
                 }
             }

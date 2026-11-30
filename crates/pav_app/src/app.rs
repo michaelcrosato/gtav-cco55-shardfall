@@ -2902,6 +2902,8 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(false) => {
                 self.input.clear();
                 self.touch.clear();
+                // A finger on the on-screen controller may lift outside the window: let go.
+                self.touch_pad.release();
             }
             WindowEvent::Resized(sz) => {
                 if let Some(g) = &mut self.gfx {

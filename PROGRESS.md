@@ -5,6 +5,13 @@ Definition of Done evidence, log decisions and open issues. Keep "Now" current �
 resumed or compacted session reads first.
 
 ## Now
+- **Codex on PR #5, and 52in1's new touch check (2026-11-30), at the owner's word:**
+  - **Codex** found one real bug: a finger on the on-screen controller stayed held when the
+    window lost focus. Focus loss now lets go of every finger (`beb7b7d`).
+  - **52in1's new `hub-check --touch`** failed, the live build too. A tap on the first screen,
+    the boot card, did nothing, where Enter moves on. A tap now moves on as a press does
+    (`a406094`).
+  - The build with both is on 52in1 (52in1 `7f81d1da`, deployed: Workers build `d92a5d11`, success, 04:31 UTC).
 - **After the merge (2026-11-29, session 6, from 13:12 UTC), at the owner's word:**
   - **Codex's review of PR #3** found five bugs. All are real (Decisions):
     - Three are the game's and are fixed, each with a test that fails on the old code: the
@@ -43,8 +50,9 @@ resumed or compacted session reads first.
   word on 2026-11-29). Its 78 commits, whose hashes this file and the docs cite, stay on PR #3
   (`git fetch origin pull/3/head`; Decisions). The round after it (Codex's fixes and the touch
   controller) is in `main` too, squashed from PR #5 (merged at the owner's word on 2026-11-30).
-  Its commits, whose hashes this file cites, stay on PR #5 (`git fetch origin pull/5/head`). The
-  next session starts from `main`.
+  Its commits, whose hashes this file cites, stay on PR #5 (`git fetch origin pull/5/head`). So do
+  the two phone fixes after it, squashed from PR #6 (merged at the owner's word on 2026-11-30;
+  their commits on PR #6, `git fetch origin pull/6/head`). The next session starts from `main`.
 
 ## Milestones (PLAN.md §9 has the full task lists and acceptance criteria)
 - [x] **M0 Bootstrap** — engine vendored; baseline tests; E1 registry, `pav_tools::cli`, `pav_app`
@@ -1481,6 +1489,21 @@ whole at that commit and the page held against each:
     (PRs #1 and #2, all in `main`) could not be deleted: this session's git access refused it.
     GitHub deleted the merged branch itself, as the repository is set to, so these notes were
     corrected in a second, one-commit PR.
+  - **Codex on PR #5 and the touch check (2026-11-30, 02:53 UTC on):**
+    - Codex's one finding on PR #5 was checked against `main`: `WindowEvent::Focused(false)`
+      cleared the input and Shardfall's touch layer, but not the touch pad. Fixed in `beb7b7d`.
+      Its test holds the stick and R2 and queues a tap, then loses focus; it fails on the old
+      `release`.
+    - 52in1's new `hub-check --touch` (52in1 `1aeccd2c`) failed on the page then live and on
+      the new one alike. Enter changed 92-98% of the first screen, and a tap changed 4-12%, as
+      much as leaving it alone: the boot card took no tap. Fixed in `a406094`. Its test fails
+      without the change.
+    - The crates' checks: fmt, native and wasm clippy clean; pav_kit 23, pav_app 41 and
+      gtf_game 188 tests pass.
+    - The package: the checker's one ✗ is the name already on the wall.
+    - On 52in1, on the page in place (974 of 974 lines carried; `translate.mjs --games` 0 calls):
+      - `hub-check.mjs --touch`, its 11 cases, `--settings` and `--lines` pass;
+      - `pnpm test` on Node 24 passes.
   - **Codex's findings and the phone (2026-11-29, 13:12-15:45 UTC):**
     - Codex's five findings were checked against `main`; all five are real.
       - The game's three are fixed, each with a test shown failing on the old code: Repo Man

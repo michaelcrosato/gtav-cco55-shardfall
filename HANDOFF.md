@@ -34,13 +34,17 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
   `pav_kit::touch_pad`; PLAN.md §5.8; `docs/gtf/HUB.md`, *Phones and tablets*). Every button is on
   the screen with the prompts' glyphs, and a thumb on each half is a stick. The page's tags
   include `touch`. Before, a phone only watched the attract loop.
+- **Codex's review of PR #5** found one more bug, fixed (`beb7b7d`): the on-screen controller
+  kept a finger held through a focus loss. 52in1's new `hub-check --touch` passes since
+  `a406094` (a tap moves on from the boot card).
 - **Codex's review of PR #3:** five findings, all real. The game's three are fixed (completion,
   a cash round's phone, ghosts on foot while driving). Upstream's two, in shared-world co-op, are
   written up to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
 - **The build on 52in1 is this round's** (52in1 `40dc02bf`, deployed: Workers build `940a0a3d`, success, 15:40 UTC), put on in place: a new build
   can't go through `pnpm ingest` (`docs/gtf/HUB.md`, *The package*).
-- **In `main` since 2026-11-30, this round too:** squashed from PR #5, merged at the owner's word.
-  The hashes the docs cite for it are its branch's, on PR #5 (`git fetch origin pull/5/head`).
+- **In `main` since 2026-11-30, this round too:** squashed from PR #5 and then PR #6, merged at the
+  owner's word. The hashes the docs cite for them are their branches', on PR #5 and PR #6
+  (`git fetch origin pull/5/head`, `pull/6/head`).
 - **In `main` since 2026-11-29** as one squashed commit (PR #3, merged at the owner's word). The
   hashes the docs cite for session 6 are its branch's, on PR #3 (`git fetch origin pull/3/head`).
   The next session starts from `main`.
