@@ -50,8 +50,9 @@ resumed or compacted session reads first.
   word on 2026-11-29). Its 78 commits, whose hashes this file and the docs cite, stay on PR #3
   (`git fetch origin pull/3/head`; Decisions). The round after it (Codex's fixes and the touch
   controller) is in `main` too, squashed from PR #5 (merged at the owner's word on 2026-11-30).
-  Its commits, whose hashes this file cites, stay on PR #5 (`git fetch origin pull/5/head`). The
-  next session starts from `main`.
+  Its commits, whose hashes this file cites, stay on PR #5 (`git fetch origin pull/5/head`). So do
+  the two phone fixes after it, squashed from PR #6 (merged at the owner's word on 2026-11-30;
+  their commits on PR #6, `git fetch origin pull/6/head`). The next session starts from `main`.
 
 ## Milestones (PLAN.md §9 has the full task lists and acceptance criteria)
 - [x] **M0 Bootstrap** — engine vendored; baseline tests; E1 registry, `pav_tools::cli`, `pav_app`

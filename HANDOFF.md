@@ -42,8 +42,9 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
   written up to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
 - **The build on 52in1 is this round's** (52in1 `40dc02bf`, deployed: Workers build `940a0a3d`, success, 15:40 UTC), put on in place: a new build
   can't go through `pnpm ingest` (`docs/gtf/HUB.md`, *The package*).
-- **In `main` since 2026-11-30, this round too:** squashed from PR #5, merged at the owner's word.
-  The hashes the docs cite for it are its branch's, on PR #5 (`git fetch origin pull/5/head`).
+- **In `main` since 2026-11-30, this round too:** squashed from PR #5 and then PR #6, merged at the
+  owner's word. The hashes the docs cite for them are their branches', on PR #5 and PR #6
+  (`git fetch origin pull/5/head`, `pull/6/head`).
 - **In `main` since 2026-11-29** as one squashed commit (PR #3, merged at the owner's word). The
   hashes the docs cite for session 6 are its branch's, on PR #3 (`git fetch origin pull/3/head`).
   The next session starts from `main`.
