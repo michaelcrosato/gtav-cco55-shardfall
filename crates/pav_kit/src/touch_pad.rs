@@ -264,9 +264,11 @@ impl TouchPad {
         self.fingers.remove(&id).is_some_and(|f| f.hold == Hold::Ui)
     }
 
-    /// Lets go of everything (the page hid, or another device took over).
+    /// Lets go of every finger and drops the presses not yet read. The window lost focus, so a
+    /// finger's lift may never arrive (a notification pulled down, another app, the hub's page).
     pub fn release(&mut self) {
         self.fingers.clear();
+        self.pressed = 0;
     }
 
     /// Whether a finger is on the pad (a button or a stick).
@@ -504,6 +506,26 @@ mod tests {
         let st = p.take();
         assert_eq!((st.stick_l, st.stick_r, st.held), (Vec2::ZERO, Vec2::ZERO, 0));
         assert!(!p.active());
+    }
+
+    /// The window loses focus while a thumb holds the stick and another R2, and their lifts never
+    /// come: nothing stays held, and a tap not yet read is dropped.
+    #[test]
+    fn losing_focus_lets_go_of_every_finger_and_press() {
+        let mut p = make(780.0, 360.0);
+        p.down(1, pos2(150.0, 300.0), false);
+        p.moved(1, pos2(150.0, 240.0));
+        p.down(2, at(&p, pad::R2), false);
+        p.down(3, at(&p, pad::SOUTH), false);
+        p.up(3);
+        assert!(p.active());
+        p.release();
+        assert!(!p.active());
+        assert_eq!(p.take(), PadState::default(), "nothing held, no stick, no press left");
+        // The lifts arrive late, or never: nothing comes of them.
+        assert!(!p.up(1));
+        assert!(!p.up(2));
+        assert_eq!(p.take(), PadState::default());
     }
 
     #[test]
