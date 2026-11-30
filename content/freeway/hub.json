@@ -10,10 +10,10 @@
     "open world",
     "crime",
     "vehicles",
-    "third-person",
-    "gamepad"
+    "gamepad",
+    "touch"
   ],
-  "controls": "WASD to move or drive; mouse to look; click to fire; F to take a car; Space to jump or handbrake; Shift to sprint; M for the map; Esc to pause; gamepad to play",
+  "controls": "WASD to move or drive; mouse to look; click to fire; F for a car; Space to jump or brake; Shift to sprint; M for the map; Esc to pause; gamepad or touch to play",
   "harness": "Claude Code",
   "source": "Grand Theft Auto V",
   "series": "Grand Theft Auto",

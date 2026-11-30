@@ -204,6 +204,8 @@ pub struct App {
     game_place: Option<pav_core::arpg::Place>,
     /// Phones and tablets: fingers, the on-screen controls and swipes (touch.rs).
     touch: crate::touch::Touch,
+    /// A hook game's on-screen controller (`TouchMode::Pad`).
+    touch_pad: pav_kit::touch_pad::TouchPad,
     /// The browser says this is a touch screen (or a finger has touched it).
     touch_screen: bool,
     /// The egui style applied: (touch sizes, a studio's desk sizes).
@@ -328,6 +330,7 @@ impl App {
             game_frame: None,
             game_place: None,
             touch: Default::default(),
+            touch_pad: Default::default(),
             touch_screen,
             touch_styled: (false, false),
             next_draw: Instant::now(),
@@ -389,6 +392,24 @@ impl App {
             return;
         }
         let Some(g) = &self.gfx else { return };
+        if self.play_frame.is_some() && crate::config::get().touch == crate::config::TouchMode::Pad {
+            // The on-screen controller: a button, a stick, or (on a menu row) egui's.
+            self.input.last_device = Device::Touch;
+            self.input.touched();
+            self.touch_screen = true;
+            let ppp = self.egui_ctx.zoom_factor() * g.window.scale_factor() as f32;
+            let pos = egui::pos2(t.location.x as f32 / ppp, t.location.y as f32 / ppp);
+            use winit::event::TouchPhase as P;
+            let to_egui = match t.phase {
+                P::Started => !self.touch_pad.down(t.id, pos, self.play.ui.tappable_at(pos)),
+                P::Moved => self.touch_pad.moved(t.id, pos),
+                P::Ended | P::Cancelled => self.touch_pad.up(t.id),
+            };
+            if to_egui && let Some(st) = &mut self.egui_state {
+                st.on_window_event(&g.window, event);
+            }
+            return;
+        }
         if self.play_frame.is_some() && crate::config::get().touch == crate::config::TouchMode::AttractOnly {
             // Phones and tablets only watch: a touch is activity, and egui's (the gear button).
             self.input.last_device = Device::Touch;
@@ -1397,10 +1418,17 @@ impl App {
         }
         // A hook game's controller: the pad and the keyboard through the game's key map (read
         // before `buttons()` takes this frame's key taps).
+        let pad_mode = crate::config::get().touch == crate::config::TouchMode::Pad;
         let play_pad = self.play_frame.clone().map(|play| {
-            self.play.start(self.touch_screen);
+            self.play.start(self.touch_screen, pad_mode);
             let keys = self.play.keys(play.app.keys.as_ref()).to_vec();
-            crate::input::merge_pads(self.input.pad.state, self.input.keyboard_pad(&keys))
+            let pad = crate::input::merge_pads(self.input.pad.state, self.input.keyboard_pad(&keys));
+            if pad_mode {
+                self.touch_pad.layout(self.egui_ctx.content_rect());
+                crate::input::merge_pads(pad, self.touch_pad.take())
+            } else {
+                pad
+            }
         });
         let (mut held, mut pressed) = self.input.buttons();
         // Touch: the stick, the buttons and auto-attack.
@@ -1707,7 +1735,7 @@ impl App {
         // A low camera zoomed far out comes in to stay inside the fog (and the loaded world).
         self.rig.max_reach = view.camera_reach();
         // Ghosts: the other players' heroes, drawn here and nowhere in this world.
-        let ghosts = self.round.as_ref().map(|r| r.ghost_objects(&curr)).unwrap_or_default();
+        let ghosts = self.round.as_mut().map(|r| r.ghost_objects(&curr)).unwrap_or_default();
         let (prev, curr) = if ghosts.is_empty() {
             (prev, curr)
         } else {
@@ -1939,6 +1967,11 @@ impl App {
         let dev = crate::config::get().dev_keys;
         let play_frame = self.play_frame.clone();
         let play_ui = &mut self.play.ui;
+        // The on-screen controller shows while a finger plays (a key or a pad hides it).
+        let touch_pad_view = (self.touch_screen
+            && self.input.last_device == Device::Touch
+            && crate::config::get().touch == crate::config::TouchMode::Pad)
+            .then(|| self.touch_pad.view());
         let host_info = pav_kit::HostInfo {
             fps: self.play.fps,
             frame_ms: self.play.frame_ms,
@@ -1946,6 +1979,7 @@ impl App {
             keys: None,
             view_proj: Some(scene.camera.proj * scene.camera.view),
             touch_gear: self.touch_screen && crate::config::get().touch == crate::config::TouchMode::AttractOnly,
+            touch_pad: touch_pad_view.as_ref(),
         };
         let mut ui_response = pav_kit::UiResponse::default();
         // The plaza: its names, welcome and the card of the station the player is at; the rift

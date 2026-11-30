@@ -70,6 +70,12 @@ pub fn moment(id: &str) -> Option<&'static MomentDef> {
     MOMENTS.iter().find(|m| m.id == id)
 }
 
+/// Whether mission `key` is a moment's: only a 52in1 moment round opens it (it has no contact
+/// and no blip), so the campaign's completion leaves it out.
+pub fn is_moment_mission(key: &str) -> bool {
+    MOMENTS.iter().any(|m| m.mission == key)
+}
+
 /// Where a round starts: the player's feet and the car beside them (its centre and its heading,
 /// degrees from north as the jumps' are). Each is near cash to earn and streams little.
 struct Start {

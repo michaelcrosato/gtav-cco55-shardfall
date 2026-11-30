@@ -676,11 +676,15 @@ Wheel turning, buskers, beach volleyball, the news helicopter over downtown at n
 - HUD (desktop): the game logo bottom-left, "DEMO" and "PRESS ANY BUTTON" (with the device's glyph)
   bottom-right; the normal HUD (minimap, stars) appears during chases to show it off; the FPS
   readout stays. Touch devices show none of this (below).
-- **Touch devices (phones, tablets):** start straight into the attract loop and never leave it. The
-  only thing drawn over the world is a small gear button (top-right, 56 px tap target) — no HUD,
-  captions, logo, prompt or FPS readout. The gear opens an overlay with Sound on/off, Graphics
-  quality, FPS readout (off by default on touch), About, and Close. Taps elsewhere do nothing. No
-  touch controls (the engine's touch stick and button fan are disabled for this game).
+- **Touch devices (phones, tablets):** play the game with an on-screen controller (the engine's
+  `pav_kit::touch_pad`, `TouchMode::Pad`; the owner's call, 2026-11-29, replacing "attract only").
+  Every button the game reads is on the screen with the glyph its prompts use: the face buttons
+  bottom right with R1 and R2 above them, the D-pad left with L1 and L2 above it, L3 and R3 beside
+  the shoulder buttons, Options top right and the touchpad's press (the map) top centre. A thumb on
+  the left half is the left stick, on the right half the camera. A tap on a menu row or a phone
+  tile picks it. The attract loop runs on the title and the menus as on any device, and a touch
+  ends it. (A host without the controller, `host.platform … touch` without `controls`, still gets
+  the old kiosk: the attract loop and the gear overlay only.)
 - **Soak safety:** each vignette change despawns the population and mission actors, drops dormant
   entities and keeps inactive protagonists as data, so an endless loop never grows state (the attract
   soak checks that entity count and memory stay flat).
@@ -1648,7 +1652,7 @@ user's RTX 3060 Ti should run High at 1080p/60; the on-screen readout lets them 
   Information block (§1) in an HTML comment at the top and in its `<meta name="description">`, and
   the game shows it on the About screen. Optional Vercel deploy keeps working (`vercel.json` builds
   the game's page).
-- **Phones/tablets:** the same web build; touch → attract only (§5.8).
+- **Phones/tablets:** the same web build, played with the on-screen controller (§5.8).
 - Controllers: gilrs 0.11 / gilrs-core 0.6.8. On Windows its default `wgi` backend enumerates
   Windows Gaming Input `RawGameController`s, so a DualSense works without XInput wrappers (checked
   in the crate source during planning); Linux uses evdev; the browser uses the Gamepad API's

@@ -11,6 +11,9 @@ pub enum TouchMode {
     Controls,
     /// Phones and tablets only watch the game's attract loop: no touch controls.
     AttractOnly,
+    /// An on-screen controller (`pav_kit::touch_pad`): two thumbs for the sticks and every
+    /// button on the screen, for a hook game that plays on a controller (Grand Theft Freeway).
+    Pad,
 }
 
 #[derive(Clone, Debug)]

@@ -30,12 +30,23 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
 - **On 52in1.com since 2026-11-29** (52in1 `3ef2a077`, at the owner's word): imported with
   `pnpm ingest`, translated into the first nine languages (Sonnet 5.5 at medium), deployed.
   A new build goes on the same way (`docs/gtf/HUB.md`, *The package*).
+- **Phones and tablets play the game** with an on-screen controller (`TouchMode::Pad`,
+  `pav_kit::touch_pad`; PLAN.md §5.8; `docs/gtf/HUB.md`, *Phones and tablets*). Every button is on
+  the screen with the prompts' glyphs, and a thumb on each half is a stick. The page's tags
+  include `touch`. Before, a phone only watched the attract loop.
+- **Codex's review of PR #3:** five findings, all real. The game's three are fixed (completion,
+  a cash round's phone, ghosts on foot while driving). Upstream's two, in shared-world co-op, are
+  written up to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
+- **The build on 52in1 is this round's** (52in1 `40dc02bf`, deployed: Workers build `940a0a3d`, success, 15:40 UTC), put on in place: a new build
+  can't go through `pnpm ingest` (`docs/gtf/HUB.md`, *The package*).
+- **In `main` since 2026-11-30, this round too:** squashed from PR #5, merged at the owner's word.
+  The hashes the docs cite for it are its branch's, on PR #5 (`git fetch origin pull/5/head`).
 - **In `main` since 2026-11-29** as one squashed commit (PR #3, merged at the owner's word). The
   hashes the docs cite for session 6 are its branch's, on PR #3 (`git fetch origin pull/3/head`).
   The next session starts from `main`.
 - **Next, the owner's:** `pnpm strips:upload` in 52in1 for the covers' big frames (needs
-  wrangler), whether the game joins a hand-picked shelf, and the offer upstream
-  (`docs/gtf/ENGINE_ANALYSIS.md` §6b; PLAN.md §10.6).
+  wrangler); whether the game joins a hand-picked shelf; and the offer upstream with the two co-op
+  bugs to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b; PLAN.md §10.6).
 
 ## How to check it
 ```sh

@@ -17,6 +17,10 @@ fn game(sim: &Sim) -> &Freeway {
     sim.play().unwrap().get::<Freeway>().unwrap()
 }
 
+fn game_mut(sim: &mut Sim) -> &mut Freeway {
+    sim.state.play.as_mut().unwrap().get_mut::<Freeway>().unwrap()
+}
+
 fn seeds() -> u64 {
     std::env::var("GTF_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(3)
 }
@@ -60,6 +64,35 @@ fn a_parallel_round_starts_in_a_car_and_scores_the_cash_it_earns() {
     let b = sim("freeway/round/ghost/3", 7);
     let (pa, pb) = (a.feet(a.state.player.unwrap()).unwrap(), b.feet(b.state.player.unwrap()).unwrap());
     assert!(pa.distance(pb) < 0.5, "same start: {pa} {pb}");
+}
+
+/// A contact's call starts their mission in free roam, but in a cash round the phone starts no
+/// story mission: Mack's Repo Man is Dez's, and switching Roxy to Dez would count his wallet as
+/// cash earned.
+#[test]
+fn a_cash_rounds_phone_starts_no_story_mission() {
+    use pav_core::input::{PadState, pad};
+    for (scene, starts) in [("freeway/roam", true), ("freeway/round/parallel/2", false)] {
+        let mut s = sim(scene, 7);
+        s.step(&InputFrame::default());
+        let (crook, money) = (game(&s).crew.current, game(&s).money);
+        let mack =
+            game(&s).contacts().iter().position(|(k, _)| k == "mack").unwrap_or_else(|| panic!("{scene}: Mack in Contacts"));
+        let g = game_mut(&mut s);
+        g.phone.open = true;
+        g.phone.app = "contacts".into();
+        g.phone.focus = mack;
+        let call = PadState { held: pad::SOUTH, pressed: pad::SOUTH, ..Default::default() };
+        s.step(&InputFrame { pad: call, ..Default::default() });
+        s.step(&InputFrame::default());
+        let g = game(&s);
+        assert_eq!(g.missions.run.is_some(), starts, "{scene}: calling Mack starts Repo Man: {starts}");
+        if !starts {
+            assert_eq!(g.crew.current, crook, "{scene}: the seat's crook still plays");
+            assert_eq!(g.money, money, "{scene}: no wallet comes in");
+            assert_eq!(s.play_round().unwrap().score, 0.0, "{scene}: nothing earned");
+        }
+    }
 }
 
 /// The bot plays moment `id` on `seed`: the outcome and the seconds it took.

@@ -193,6 +193,10 @@ pub struct Freeway {
     /// Where the host runs (`host.platform`).
     pub web: bool,
     pub touch: bool,
+    /// A touch screen with controls to play with (the host's on-screen controller): it plays
+    /// as a controller does. Without them a touch screen only watches the attract loop.
+    #[serde(default)]
+    pub touch_controls: bool,
     /// The saves the host keeps, by slot (`host.save`).
     pub saves: BTreeMap<String, String>,
     pub wheel: Option<WheelState>,
@@ -429,6 +433,7 @@ pub fn build(sim: &mut Sim, rest: Option<&str>) -> Result<()> {
         settings_serial: 0,
         web: false,
         touch: false,
+        touch_controls: false,
         saves: BTreeMap::new(),
         wheel: None,
         weapon: 0,
@@ -561,6 +566,7 @@ impl Freeway {
                 let words: Vec<&str> = p.split_whitespace().collect();
                 self.web = words.contains(&"web");
                 self.touch = words.contains(&"touch");
+                self.touch_controls = self.touch && words.contains(&"controls");
                 if self.touch {
                     // Phones and tablets show the frame-rate readout only on request.
                     self.settings.fps = false;
@@ -1332,8 +1338,9 @@ impl Game for Freeway {
             }
         }
         self.host_cmds(input);
-        // Touch screens play the attract loop and nothing else (once past the boot splash).
-        if self.touch && !self.attract.on && self.front.page != Page::Boot {
+        // A touch screen without controls plays the attract loop and nothing else (once past the
+        // boot splash); with the host's on-screen controller it plays the game.
+        if self.touch && !self.touch_controls && !self.attract.on && self.front.page != Page::Boot {
             self.attract_start(sim, true);
         }
         self.attract_cmds(sim, input);
@@ -1370,6 +1377,7 @@ impl Game for Freeway {
             game,
             blips,
             round: self.session.is_some(),
+            touch: self.touch_controls,
         };
         let mut sounds = Vec::new();
         match self.front.step(input, &mut ctx, real, &mut sounds) {
@@ -2223,7 +2231,7 @@ impl Freeway {
                 // (The story's next, not the Proving Grounds' test missions.)
                 let next = missions::all()
                     .into_iter()
-                    .find(|d| !d.activity && d.district != "dev" && self.missions.open(d) && d.blip.is_some());
+                    .find(|d| !d.activity && d.district != "dev" && self.offered(d) && d.blip.is_some());
                 match next {
                     Some(d) => {
                         let who = protagonists::def()

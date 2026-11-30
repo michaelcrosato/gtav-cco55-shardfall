@@ -82,7 +82,11 @@ impl Freeway {
 
     /// Completion's four parts, each 0..1, and what they count.
     pub fn completion_parts(&self) -> Parts {
-        let missions: Vec<_> = crate::missions::all().into_iter().filter(|d| d.district.is_empty()).collect();
+        // The campaign's missions: not the Proving Grounds' (a district) nor 52in1's moments.
+        let missions: Vec<_> = crate::missions::all()
+            .into_iter()
+            .filter(|d| d.district.is_empty() && !crate::session::is_moment_mission(&d.key))
+            .collect();
         let share = |done: usize, of: usize| if of == 0 { 0.0 } else { done as f32 / of as f32 };
         let story: Vec<_> = missions.iter().filter(|d| !d.activity).collect();
         let story_done = story.iter().filter(|d| self.missions.passed(&d.key)).count();

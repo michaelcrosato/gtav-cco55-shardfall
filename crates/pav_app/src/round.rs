@@ -142,6 +142,10 @@ pub struct Round {
     hook: Option<&'static str>,
     /// A hook game's standing, as last seen.
     view: Option<std::sync::Arc<pav_core::games::RoundView>>,
+    /// A hook game's ghosts copy these: the object each look (`RoundView::looks`) was last drawn
+    /// as. Kept because a frame leaves out what it doesn't draw (a hero in a car), and the other
+    /// players on foot still show while this one drives.
+    templates: BTreeMap<String, RenderObject>,
 }
 
 impl Round {
@@ -166,6 +170,7 @@ impl Round {
             hero_down: false,
             hook: pav_core::games::find(crate::config::get().default_scene).map(|e| e.key),
             view: None,
+            templates: BTreeMap::new(),
         }
     }
 
@@ -505,7 +510,7 @@ impl Round {
 
     /// The other players' heroes on this depth, as objects to draw (copied from this player's
     /// own hero, so they look and light the same).
-    pub fn ghost_objects(&self, frame: &RenderFrame) -> Vec<RenderObject> {
+    pub fn ghost_objects(&mut self, frame: &RenderFrame) -> Vec<RenderObject> {
         if self.hook.is_some() {
             return self.hook_ghost_objects(frame);
         }
@@ -534,15 +539,19 @@ impl Round {
     /// A hook game's ghosts in this place: each a copy of the object its standing draws that
     /// kind as (`RoundView::looks`), where the other player is, tinted their seat's colour
     /// when it is a hero.
-    fn hook_ghost_objects(&self, frame: &RenderFrame) -> Vec<RenderObject> {
+    fn hook_ghost_objects(&mut self, frame: &RenderFrame) -> Vec<RenderObject> {
         let Some(v) = &frame.round else { return Vec::new() };
+        for (kind, look) in &v.looks {
+            if let Some(o) = frame.objects.iter().find(|o| o.id == *look) {
+                self.templates.insert(kind.clone(), o.clone());
+            }
+        }
         let mut out = Vec::new();
         for (id, g) in &self.ghosts {
             if !g.seen || g.place != v.place {
                 continue;
             }
-            let Some(look) = v.looks.iter().find(|(k, _)| *k == g.kind).map(|(_, e)| *e) else { continue };
-            let Some(template) = frame.objects.iter().find(|o| o.id == look) else { continue };
+            let Some(template) = self.templates.get(&g.kind) else { continue };
             let mut o = template.clone();
             o.id = pav_core::EntityId(u32::MAX - 16 - id);
             o.pos = g.pos;
@@ -630,5 +639,57 @@ impl Round {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ghost(place: u32) -> Ghost {
+        Ghost {
+            name: "B".into(),
+            color: egui::Color32::from_rgb(90, 160, 255),
+            def: None,
+            feet_offset: 0.9,
+            place,
+            kind: "hero".into(),
+            rot: Quat::IDENTITY,
+            target_rot: Quat::IDENTITY,
+            pos: Vec3::new(2.0, 0.0, 2.0),
+            target: Vec3::new(2.0, 0.0, 2.0),
+            state: PuppetState::default(),
+            phase_rate: 0.0,
+            heard_at: 0.0,
+            seen: true,
+        }
+    }
+
+    /// A hook game's ghost of a player on foot copies this player's hero, its look. While this
+    /// hero is out of the frame (riding in a car, it isn't drawn) the ghost still shows, from the
+    /// look's last template; a round that never saw the look draws none.
+    #[test]
+    fn a_hook_games_ghost_on_foot_shows_while_this_hero_is_out_of_the_frame() {
+        let mut sim = pav_core::Sim::new("starter/round/ghost/0", 1).expect("the starter's round");
+        sim.step(&pav_core::InputFrame::default());
+        let frame = sim.frame();
+        let view = frame.round.clone().expect("a hook game's round reports its standing");
+        let hero = view.looks.iter().find(|(k, _)| k == "hero").map(|(_, e)| *e).expect("a hero look");
+        assert!(frame.objects.iter().any(|o| o.id == hero), "the hero is drawn");
+        let mut riding = frame.clone();
+        riding.objects.retain(|o| o.id != hero);
+
+        let mut r = Round::new();
+        r.hook = Some("starter");
+        r.ghosts.insert(1, ghost(view.place));
+        let shown = r.ghost_objects(&frame);
+        assert_eq!(shown.len(), 1, "the ghost shows");
+        assert_eq!(shown[0].pos, Vec3::new(2.0, 0.0, 2.0), "where the other player is");
+        assert_eq!(r.ghost_objects(&riding).len(), 1, "and still shows while this hero is out of the frame");
+
+        let mut fresh = Round::new();
+        fresh.hook = Some("starter");
+        fresh.ghosts.insert(1, ghost(view.place));
+        assert!(fresh.ghost_objects(&riding).is_empty(), "no look seen yet: nothing to copy");
     }
 }

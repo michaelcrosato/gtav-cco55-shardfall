@@ -189,6 +189,8 @@ pub struct Ctx<'a> {
     pub blips: Vec<Blip>,
     /// A 52in1 round: the hub runs the session, so no pause menu (its map, saves and quitting).
     pub round: bool,
+    /// A touch screen with the host's on-screen controller: a tap anywhere starts from the title.
+    pub touch: bool,
 }
 
 /// What the pause menu's Game tab offers: Restart Checkpoint and Quit Mission on a mission, Save
@@ -334,7 +336,8 @@ impl Front {
                 }
             }
             Page::Title => {
-                if self.since > 0.3 && (crate::pad::any_pressed(input) || accept_id.is_some()) {
+                let tapped = ctx.touch && input.activity;
+                if self.since > 0.3 && (crate::pad::any_pressed(input) || accept_id.is_some() || tapped) {
                     self.go(Page::Main, now);
                 }
             }

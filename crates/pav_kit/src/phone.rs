@@ -15,7 +15,13 @@ impl Cx<'_> {
     /// Where the phone sits: bottom right of the safe area.
     pub fn phone_rect(&self) -> Rect {
         let s = vec2(self.px(PHONE.x), self.px(PHONE.y));
-        Rect::from_min_size(pos2(self.safe.right() - s.x, self.safe.bottom() - s.y), s)
+        // Sideways with the on-screen controller, left of the right thumb's buttons, so its
+        // tiles can be tapped (upright the safe area already ends above the pad).
+        let right = match self.touch.filter(|v| !v.upright(self.screen)) {
+            Some(v) => self.safe.right().min(v.right_thumb_left() - self.px(16.0)),
+            None => self.safe.right(),
+        };
+        Rect::from_min_size(pos2(right - s.x, self.safe.bottom() - s.y), s)
     }
 
     pub fn phone(&self, ph: &Phone, rect: Rect) {

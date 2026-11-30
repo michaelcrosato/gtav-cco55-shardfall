@@ -139,8 +139,12 @@ impl Cx<'_> {
             .collect();
         let inner: f32 =
             items.iter().map(|(gw, _, lw)| gw + self.px(12.0) + lw).sum::<f32>() + gap * (items.len().saturating_sub(1)) as f32;
-        let rect =
-            Rect::from_min_size(pos2(self.safe.right() - inner - pad * 2.0, self.safe.bottom() - h), vec2(inner + pad * 2.0, h));
+        let size = vec2(inner + pad * 2.0, h);
+        let rect = match self.touch {
+            // Clear of the on-screen controller's buttons.
+            Some(v) => v.bar_spot(self.screen, size, self.px(16.0)),
+            None => Rect::from_min_size(pos2(self.safe.right() - size.x, self.safe.bottom() - h), size),
+        };
         self.backplate(rect, 30.0);
         let mut x = rect.left() + pad;
         for (p, (gw, label, lw)) in hints.iter().zip(items) {
@@ -789,16 +793,20 @@ impl Cx<'_> {
                 y = r.bottom();
             }
             if let Some(m) = &t.menu {
-                // Under the logo, but always clear of the hint bar.
+                // Under the logo, but always clear of the hint bar (upright with the on-screen
+                // controller the bar is at the top: nothing to keep clear of below).
                 let h = self.menu_height(m);
-                let (lo, hi) = (y + self.px(48.0), self.safe.bottom() - self.px(92.0) - h);
+                let bar = if self.touch.is_some_and(|v| v.upright(sc)) { 0.0 } else { self.px(92.0) };
+                let (lo, hi) = (y + self.px(48.0), self.safe.bottom() - bar - h);
                 let top = if hi > lo { lo + (hi - lo) * 0.35 } else { hi };
                 self.menu_list(m, pos2(sc.center().x, top), self.px(600.0), true);
             } else if let Some(p) = &t.prompt {
-                // Breathes once a second (UI time).
+                // Breathes once a second (UI time). Kept inside the safe area: upright with the
+                // on-screen controller, that ends above the pad.
                 let a = 0.55 + 0.45 * (self.time * std::f32::consts::TAU * 0.5).cos().abs();
+                let y = (sc.top() + sc.height() * 0.78).min(self.safe.bottom() - self.px(60.0));
                 self.faded(a).spaced_text(
-                    pos2(sc.center().x, sc.top() + sc.height() * 0.78),
+                    pos2(sc.center().x, y),
                     Align2::CENTER_CENTER,
                     &p.to_uppercase(),
                     self.bold(size::ITEM),
