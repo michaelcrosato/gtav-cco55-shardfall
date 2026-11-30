@@ -34,6 +34,9 @@ map for growing the game and `docs/gtf/HUB.md` the game on 52in1.
   `pav_kit::touch_pad`; PLAN.md §5.8; `docs/gtf/HUB.md`, *Phones and tablets*). Every button is on
   the screen with the prompts' glyphs, and a thumb on each half is a stick. The page's tags
   include `touch`. Before, a phone only watched the attract loop.
+- **Codex's review of PR #5** found one more bug, fixed (`beb7b7d`): the on-screen controller
+  kept a finger held through a focus loss. 52in1's new `hub-check --touch` passes since
+  `a406094` (a tap moves on from the boot card).
 - **Codex's review of PR #3:** five findings, all real. The game's three are fixed (completion,
   a cash round's phone, ghosts on foot while driving). Upstream's two, in shared-world co-op, are
   written up to report (`docs/gtf/ENGINE_ANALYSIS.md` §6b).
